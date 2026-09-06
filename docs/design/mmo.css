@@ -512,6 +512,10 @@ code {
 
 dialog {
   width: min(32rem, calc(100vw - 1.5rem));
+  /* Der Browser zentriert einen modalen Dialog über margin:auto - und der
+     Reset oben (*{margin:0}) nimmt es ihm wieder weg. Ohne diese Zeile klebt
+     er in der linken oberen Ecke. */
+  margin: auto;
   padding: 0;
   color: var(--text-mid);
   background: var(--surface-solid);

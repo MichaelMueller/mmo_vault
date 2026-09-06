@@ -143,7 +143,13 @@
 
   <p class="note">Ein neuer Vault ist eine leere Hülle. Angelegt wird er im
     Browser des ersten Benutzers, der ein Master-Passwort vergibt — der Server
-    sieht es nie.</p>
+    sieht es nie. Eine vorhandene Vault-Datei lässt sich über ⇧ hochladen; der
+    Server prüft nur, dass es eine ist, und kann sie so wenig lesen wie jede
+    andere.</p>
+
+  <!-- Gehört zur Vault-Tabelle, steht aber außerhalb: jede Zeile teilt sich
+       dieselbe Dateiauswahl, statt eine eigene mitzubringen. -->
+  <input type="file" id="uploadInput" accept=".ndjson,.json,text/plain" hidden>
 </div>
 
 <!-- ------------------------------------------------------------ settings -->

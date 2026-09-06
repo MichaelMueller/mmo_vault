@@ -38,8 +38,14 @@ class ServerConfig:
 
 @dataclass
 class AuthConfig:
-    session_hours: int = 12
-    session_idle_minutes: int = 30
+    # Two limits, deliberately different in kind. session_hours is the hard
+    # ceiling from the moment of signing in: it runs out however busy someone
+    # is, so a stolen cookie does not live forever. session_idle_minutes is
+    # the pause after which a session counts as abandoned. A working day
+    # without signing in again is intended; a device left open overnight
+    # should still fall shut.
+    session_hours: int = 24
+    session_idle_minutes: int = 480
 
 
 @dataclass

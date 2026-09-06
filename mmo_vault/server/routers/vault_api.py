@@ -353,6 +353,64 @@ async def write_content(
     return {"etag": etag, "size_bytes": size}
 
 
+@router.post("/{vault_id}/upload", dependencies=[Depends(deps.require_csrf_header)])
+async def upload_content(
+    vault_id: str,
+    request: Request,
+    background: BackgroundTasks,
+    admin: User = Depends(deps.require_admin),
+    db: DbSession = Depends(deps.get_db),
+    config: Config = Depends(deps.get_config),
+) -> dict:
+    """Puts an existing vault file into a slot.
+
+    The way in for a vault that already exists as a file - migrating a local
+    one to the server, or putting a copy back after the server lost its own.
+
+    Deliberately not the same door as `write_content`:
+
+      no If-Match   the file being uploaded has no idea what stands here, and
+                    the point is that it replaces whatever does
+      no lock       nobody is holding one; that is checked instead
+      admin only    it overwrites without seeing what it overwrites, which is
+                    a caretaker's job, not a writer's
+
+    What it does keep is everything that makes an overwrite recoverable: the
+    content is checked for being a vault at all, the previous state becomes a
+    generation like any other write, and the backup scripts run afterwards.
+    """
+    vault = _get_vault(db, vault_id)
+
+    # Somebody has the vault open in a browser. Their next save would be
+    # written against an ETag that this upload just invalidated - they would
+    # get a conflict they did nothing to cause.
+    lock = vaults.active_lock(db, vault_id)
+    if lock is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"{vaults.holder_name(db, lock)} is editing this vault",
+        )
+
+    body_bytes = await _read_body_limited(request, config.vault.max_size_bytes)
+    body = body_bytes.decode("utf-8", errors="replace")
+    try:
+        storage.validate(body, config.vault.max_size_bytes)
+    except storage.InvalidVault as err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err)) from err
+
+    replaced = storage.exists(vault_id)
+    async with _write_mutex:
+        etag, size = storage.write(vault_id, body)
+
+    vault.etag = etag
+    vault.size_bytes = size
+    generation = history.keep(db, vault, body, admin, note="uploaded")
+    _audit(db, admin, "vault_uploaded", vault.name,
+           f"{size} bytes" + (" (replaced)" if replaced else ""))
+    background.add_task(hooks.run_all, vault_id, vault.name, generation.seq, admin.name)
+    return {"etag": etag, "size_bytes": size, "generation": generation.seq, "replaced": replaced}
+
+
 # --------------------------------------------------------------------- locks
 
 

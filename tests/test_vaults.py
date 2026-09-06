@@ -263,3 +263,70 @@ def test_an_interrupted_write_leaves_the_previous_file(admin, vault_id, monkeypa
     assert storage.read(vault_id) == VAULT_V2
     assert storage.compute_etag(storage.read(vault_id)) == etag
     assert list(storage.vault_dir(vault_id).glob(".write-*")) == []
+
+
+# -------------------------------------------------------------------- upload
+
+
+def test_uploading_fills_an_empty_vault(admin, vault_id):
+    """The way in for a vault that already exists as a file."""
+    result = admin.post(f"/api/vaults/{vault_id}/upload", content=VAULT_V3, headers=HEADERS)
+    assert result.status_code == 200, result.text
+    assert result.json()["replaced"] is False
+    assert result.json()["generation"] == 1
+    share(admin, vault_id, "Admin")
+    assert admin.get(f"/api/vaults/{vault_id}/content").text == VAULT_V3
+
+
+def test_uploading_over_a_vault_keeps_the_old_state(admin, vault_id):
+    """An overwrite that cannot be undone would be the wrong door. The
+    previous content becomes a generation like any other write."""
+    share(admin, vault_id, "Admin")
+    token = lock(admin, vault_id).json()["token"]
+    write(admin, vault_id, VAULT_V2, "", token)
+    admin.request("DELETE", f"/api/vaults/{vault_id}/lock", headers={**HEADERS, "X-Vault-Lock": token})
+
+    result = admin.post(f"/api/vaults/{vault_id}/upload", content=VAULT_V3, headers=HEADERS)
+    assert result.status_code == 200
+    assert result.json()["replaced"] is True
+    assert admin.get(f"/api/vaults/{vault_id}/content").text == VAULT_V3
+    # The state before is still there, under its own number.
+    assert admin.get(f"/api/vaults/{vault_id}/history/1/content").text == VAULT_V2
+
+
+def test_uploading_refuses_while_someone_is_editing(admin, vault_id, app):
+    """Their next save would collide with an ETag this upload invalidated -
+    a conflict they did nothing to cause."""
+    with user_client(app, "kollege@example.test") as client:
+        admin.put(f"/api/vaults/{vault_id}/access", headers=HEADERS, json={"entries": [
+            {"subject_type": "user", "subject": "Kollege", "permission": "readwrite"}]})
+        client.post(f"/api/vaults/{vault_id}/lock", headers=HEADERS)
+        refused = admin.post(f"/api/vaults/{vault_id}/upload", content=VAULT_V3, headers=HEADERS)
+        assert refused.status_code == 409
+        assert "Kollege" in refused.json()["detail"]
+
+
+def test_uploading_refuses_what_is_not_a_vault(admin, vault_id):
+    for payload in ["", "keine json zeile", json.dumps({"type": "header", "format": "fremd"})]:
+        assert admin.post(f"/api/vaults/{vault_id}/upload",
+                          content=payload, headers=HEADERS).status_code == 400, payload
+    assert admin.get("/api/vaults").json()[0]["empty"] is True
+
+
+def test_uploading_respects_the_size_limit(admin, vault_id):
+    admin.put("/api/settings", headers=HEADERS, json={"max_size_bytes": 1024})
+    padded = VAULT_V2 + "\n" + json.dumps({"type": "file", "id": "x", "iv": "A", "data": "B" * 2000})
+    assert admin.post(f"/api/vaults/{vault_id}/upload",
+                      content=padded, headers=HEADERS).status_code == 413
+
+
+def test_only_administrators_may_upload(admin, vault_id, app):
+    """It overwrites without seeing what it overwrites - a caretaker's job."""
+    with user_client(app, "kollege@example.test") as client:
+        share(admin, vault_id, "Kollege")
+        assert client.post(f"/api/vaults/{vault_id}/upload",
+                           content=VAULT_V3, headers=HEADERS).status_code == 403
+
+
+def test_uploading_needs_the_csrf_header(admin, vault_id):
+    assert admin.post(f"/api/vaults/{vault_id}/upload", content=VAULT_V3).status_code == 403

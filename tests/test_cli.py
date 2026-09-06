@@ -95,7 +95,7 @@ def test_a_missing_setting_falls_back_to_its_default(configured):
     with db.session_scope() as session:
         session.query(Setting).filter(Setting.key == "auth.session_hours").delete()
     with db.session_scope() as session:
-        assert settings.load(session).auth.session_hours == 12
+        assert settings.load(session).auth.session_hours == 24
 
 
 def test_export_vault_prints_the_ciphertext(admin, capsys):
@@ -168,3 +168,35 @@ def test_start_names_a_command_that_exists(data_dir, capsys):
     err = capsys.readouterr().err
     assert "mmo_vault.py migrate" in err
     assert "docker compose run --rm mmo-vault-server migrate" in err
+
+
+def test_a_session_lasts_a_working_day(configured):
+    """Being asked to sign in again after half an hour away is the wrong
+    trade for a service whose contents are protected by a second secret."""
+    with db.session_scope() as session:
+        config = settings.load(session)
+    assert config.auth.session_idle_minutes == 480
+    assert config.auth.session_hours == 24
+
+
+def test_the_migration_lifts_only_the_old_defaults(data_dir):
+    """A deliberately chosen value survives an update; the old default does not."""
+    from alembic import command
+
+    from mmo_vault.server.models import Setting
+
+    migrations.upgrade_to_head()
+    command.downgrade(migrations.alembic_config(), "-1")
+    db.init()
+    with db.session_scope() as session:
+        session.query(Setting).filter(Setting.key.in_(
+            ["auth.session_hours", "auth.session_idle_minutes"])).delete()
+        session.add(Setting(key="auth.session_hours", value="12"))       # old default
+        session.add(Setting(key="auth.session_idle_minutes", value="90"))  # chosen
+
+    migrations.upgrade_to_head()
+    db.init()
+    with db.session_scope() as session:
+        config = settings.load(session)
+    assert config.auth.session_hours == 24
+    assert config.auth.session_idle_minutes == 90

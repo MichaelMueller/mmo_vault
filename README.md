@@ -177,7 +177,7 @@ The delivered copy of the application differs from the file on disk in exactly t
 
 Whoever controls the server can delete vault files, roll them back or inject code into the delivered application, but cannot read the vaults. Whoever controls the identity provider can sign in as any listed address. Everyone who can write to a shared vault knows the same master password — after revoking a share, change it.
 
-If the provider is unreachable, `python mmo_vault.py export-vault <name>` writes any vault, current or from any generation, to standard output; the file opens with the local application as usual.
+If the provider is unreachable, `python mmo_vault.py export-vault <name>` writes any vault, current or from any generation, to standard output; the file opens with the local application as usual. The way back in is the ⇧ action in the administration: it uploads a vault file into a slot — for a local vault moving to the server, or a copy going back after the server lost its own. It refuses while somebody holds the lock, and whatever it replaces stays in the history as a generation.
 
 ---
 

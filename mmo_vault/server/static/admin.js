@@ -207,13 +207,18 @@ async function pick(title, hint, options, selected){
   return Array.from(list.querySelectorAll('input:checked')).map(box => box.value);
 }
 
+/* Vierter Eintrag: wie viele gespeicherte Einheiten eine angezeigte sind.
+   Die API rechnet in Bytes - das ist die ehrliche Einheit für eine Grenze -,
+   aber niemand gibt 26214400 von Hand ein. */
+const MB = 1024 * 1024;
+
 const SETTINGS = [
   ['origin', 'Öffentliche Adresse', 'text'],
   ['session_hours', 'Sitzung (Stunden)', 'number'],
   ['session_idle_minutes', 'Leerlauf (Minuten)', 'number'],
-  ['max_size_bytes', 'Vault-Limit (Bytes)', 'number'],
+  ['max_size_bytes', 'Vault-Limit (MB)', 'number', MB],
   ['lock_ttl_seconds', 'Sperre (Sekunden)', 'number'],
-  ['history_warn_bytes', 'Historie-Warnung (Bytes)', 'number'],
+  ['history_warn_bytes', 'Historie-Warnung (MB)', 'number', MB],
   ['host', 'Host', 'text'],
   ['port', 'Port', 'number'],
   ['workers', 'Worker', 'number'],
@@ -388,7 +393,9 @@ async function loadAll(){
         if(entries === null) return;
         guard(() => api('/api/vaults/' + vault.id + '/access',
           { method:'PUT', body: JSON.stringify({ entries }) }));
-      }]
+      }],
+      ['⇧\uFE0E', vault.empty ? 'Vault-Datei hochladen' : 'Vault-Datei ersetzen',
+        () => chooseUpload(vault)]
     ];
     if(vault.generations) actions.push(['↺\uFE0E', 'Historie ansehen', () => showHistory(vault)]);
     if(vault.locked_by) actions.push(['⊘\uFE0E', 'Sperre brechen', () => guard(() =>
@@ -404,7 +411,7 @@ async function loadAll(){
   // ---- settings --------------------------------------------------------
   const form = document.getElementById('settingsForm');
   form.innerHTML = '';
-  SETTINGS.forEach(([key, label, type]) => {
+  SETTINGS.forEach(([key, label, type, scale]) => {
     const field = document.createElement('label');
     field.className = 'field' + (type === 'checkbox' ? ' check' : '');
     const caption = document.createElement('span');
@@ -412,9 +419,17 @@ async function loadAll(){
     const input = document.createElement('input');
     input.type = type;
     input.dataset.key = key;
+    if(scale) input.dataset.scale = scale;
     if(type === 'checkbox'){
       input.checked = !!settings[key];
       field.append(input, caption);
+    } else if(scale){
+      // Auf zwei Stellen gerundet: 25 MB soll als 25 dastehen, nicht als
+      // 24.999999999.
+      input.value = Math.round((settings[key] / scale) * 100) / 100;
+      input.step = '0.5';
+      input.min = '0';
+      field.append(caption, input);
     } else {
       input.value = settings[key];
       field.append(caption, input);
@@ -423,6 +438,48 @@ async function loadAll(){
   });
 }
 
+
+/* ---------------------------------------------------------------- upload */
+
+/* The way in for a vault that already exists as a file: a local one moving to
+   the server, or a copy going back after the server lost its own.
+
+   Not sent through api(): that one insists on application/json, and what
+   travels here is the file itself, byte for byte. */
+let uploadTarget = null;
+
+function chooseUpload(vault){
+  uploadTarget = vault;
+  const input = document.getElementById('uploadInput');
+  // Leeren, sonst löst dieselbe Datei zweimal hintereinander kein change aus.
+  input.value = '';
+  input.click();
+}
+
+document.getElementById('uploadInput').onchange = () => {
+  const input = document.getElementById('uploadInput');
+  const file = input.files[0];
+  const vault = uploadTarget;
+  uploadTarget = null;
+  if(!file || !vault) return;
+  if(!vault.empty && !confirm(
+      'In „' + vault.name + '" liegt bereits eine Datei. Sie wird ersetzt.\n\n'
+      + 'Der bisherige Stand bleibt als Generation in der Historie und lässt '
+      + 'sich von dort zurückholen.')) return;
+
+  guard(async () => {
+    const response = await fetch('/api/vaults/' + vault.id + '/upload', {
+      method: 'POST',
+      headers: { 'X-Vault-Request': '1', 'Content-Type': 'application/x-ndjson' },
+      body: file
+    });
+    let body = null;
+    try{ body = await response.json(); }catch(err){ /* leerer Körper */ }
+    if(!response.ok) throw new Error((body && body.detail) || ('HTTP ' + response.status));
+    show('message', 'Hochgeladen als Generation #' + body.generation
+      + (body.replaced ? ' — der vorige Stand steht in der Historie.' : '.'), 'ok');
+  });
+};
 
 /* --------------------------------------------------------------- history */
 
@@ -551,8 +608,10 @@ document.getElementById('btnSaveSettings').onclick = () => guard(async () => {
   const payload = {};
   document.querySelectorAll('#settingsForm input').forEach(input => {
     const key = input.dataset.key;
+    const scale = Number(input.dataset.scale || 1);
     payload[key] = input.type === 'checkbox' ? input.checked
-                 : input.type === 'number' ? Number(input.value) : input.value.trim();
+                 : input.type === 'number' ? Math.round(Number(input.value) * scale)
+                 : input.value.trim();
   });
   await api('/api/settings', { method:'PUT', body: JSON.stringify(payload) });
   show('message', 'Einstellungen gespeichert.', 'ok');

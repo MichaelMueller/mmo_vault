@@ -185,7 +185,7 @@ def test_deleting_a_group_takes_its_shares(admin):
 
 def test_settings_round_trip_and_take_effect_without_restart(admin):
     before = admin.get("/api/settings").json()
-    assert before["session_hours"] == 12
+    assert before["session_hours"] == 24
     assert "secret_key" not in before
 
     assert admin.put("/api/settings", headers=HEADERS,
@@ -194,7 +194,7 @@ def test_settings_round_trip_and_take_effect_without_restart(admin):
     assert after["session_hours"] == 4
     assert after["lock_ttl_seconds"] == 120
     # Untouched values keep their defaults.
-    assert after["session_idle_minutes"] == 30
+    assert after["session_idle_minutes"] == 480
 
 
 def test_the_origin_has_to_be_https(admin):

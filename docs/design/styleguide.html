@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MMO Design</title>
+<!-- Verlinkt, nicht kopiert: diese Seite prueft damit das echte Stylesheet. -->
+<link rel="stylesheet" href="mmo.css">
+<style>
+/* Nur fuer diese Seite - Farbfelder, Typo-Skala, Glyphentafel, Codebloecke.
+   Alles andere kommt aus mmo.css. */
+/* ---- Nur für diese Seite ------------------------------------------------- */
+
+/* Farbfelder: die Fläche zeigt den Wert, daneben steht, wofür er da ist. */
+.swatches { display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+.swatch { display: grid; grid-template-columns: 2.75rem 1fr; gap: 0.75rem; align-items: center; }
+.chip {
+  width: 2.75rem; height: 2.75rem; border-radius: var(--radius-sm);
+  border: 1px solid var(--surface-border);
+}
+.swatch dt { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-hi); }
+.swatch dd { font-size: 0.78rem; color: var(--text-dim); }
+
+.scale { display: flex; flex-direction: column; gap: 0.75rem; }
+.scale-row { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+.scale-row .tag {
+  font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim);
+  min-width: 5.5rem; flex-shrink: 0;
+}
+.scale-row .sample { color: var(--text-hi); font-family: var(--font-display); }
+
+.rules { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.rule { display: flex; flex-direction: column; gap: 0.4rem; }
+.rule .num {
+  font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent);
+  letter-spacing: 0.1em;
+}
+.rule h3 { color: var(--text-hi); }
+.rule p { font-size: var(--step--1); color: var(--text-dim); }
+
+.glyphs { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.glyph {
+  display: grid; place-items: center; gap: 0.15rem;
+  min-width: 3.5rem; padding: 0.5rem 0.35rem;
+  background: var(--bg-0); border: 1px solid var(--surface-border); border-radius: var(--radius-sm);
+}
+.glyph span:first-child { font-size: 1.1rem; color: var(--text-mid); line-height: 1; }
+.glyph span:last-child { font-size: 0.66rem; color: var(--text-dim); text-align: center; }
+
+.files { display: grid; gap: 0.5rem; }
+.file { display: grid; grid-template-columns: 11rem 1fr; gap: 0.75rem; font-size: var(--step--1); }
+.file code { background: none; padding: 0; color: var(--accent-soft); }
+@media (max-width: 560px) { .file { grid-template-columns: 1fr; gap: 0.1rem; } }
+
+footer { border-top: 1px solid var(--surface-border); padding-top: 1.5rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <span class="bar-home">MMO Design</span>
+  <span class="muted">Musterseite</span>
+  <span class="bar-user">Stand 2.2.1 · dunkel, einspaltig, ohne Abhängigkeit</span>
+</header>
+
+<div class="wrap">
+
+  <div class="intro">
+    <span class="eyebrow">Ein Stylesheet für Werkzeuge</span>
+    <h1>Tokens, ein Dutzend Bauteile, keine Abhängigkeit.</h1>
+    <p class="lead">Herkunft: <strong>michaelmuelleronline.de</strong>, herausgelöst aus dem
+      MMO Vault. Kein Framework, kein Build-Schritt. Eine Datei einbinden, Klassen
+      benutzen. Diese Seite ist das System, das sie beschreibt — was hier zu sehen
+      ist, steht so in <code>mmo.css</code>, und unter jeder Demo steht das Markup,
+      das sie erzeugt.</p>
+  </div>
+
+  <!-- ---------------------------------------------------------- die Regeln -->
+  <section>
+    <div class="section-head">
+      <span class="group">Die Regeln, die man nicht sieht</span>
+      <p class="note">Drei Entscheidungen, die man dem Ergebnis nicht ansieht, aber merkt,
+        sobald sie fehlen.</p>
+    </div>
+    <div class="panel">
+      <div class="rules">
+        <div class="rule">
+          <span class="num">44 PX</span>
+          <h3>Was ein Daumen trifft</h3>
+          <p>Jedes Ziel ist mindestens so hoch — <code>--touch</code>. Darunter wird aus
+            Tippen Zielen. Kästchen dürfen kleiner sein, wenn ihr Label die Trefferfläche
+            stellt.</p>
+        </div>
+        <div class="rule">
+          <span class="num">16 PX</span>
+          <h3>In jedem Eingabefeld</h3>
+          <p>Darunter zoomt iOS beim Fokussieren hinein — und nie wieder heraus. Deshalb
+            <code>font-size: max(16px, …)</code>.</p>
+        </div>
+        <div class="rule">
+          <span class="num">720 PX</span>
+          <h3>Tabelle wird Karte</h3>
+          <p>Darunter wird jede Zeile zur Karte, die Spaltenüberschrift rückt vor den Wert.
+            Sechs Spalten passen auf kein Telefon, und eine Werkzeugseite scrollt nie
+            seitwärts.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------- Tokens -->
+  <section>
+    <div class="section-head">
+      <span class="group">Tokens</span>
+      <p class="note">Der einzige Ort, an dem Farben stehen. Palette wechseln heißt: hier
+        ändern, sonst nirgends. Eine hart kodierte Farbe im Rest des Stylesheets ist ein
+        Fehler — im Vault haben sieben davon einen Palettenwechsel überlebt und mussten
+        einzeln nachgejagt werden.</p>
+    </div>
+    <div class="panel">
+      <dl class="swatches">
+        <div class="swatch"><span class="chip" style="background:#0b0f14"></span>
+          <div><dt>--bg-0</dt><dd>Seitengrund, Eingabefelder</dd></div></div>
+        <div class="swatch"><span class="chip" style="background:#10161e"></span>
+          <div><dt>--bg-1</dt><dd>Leisten, Karten auf dem Grund</dd></div></div>
+        <div class="swatch"><span class="chip" style="background:#121923"></span>
+          <div><dt>--surface-solid</dt><dd>Panels, Dialoge</dd></div></div>
+        <div class="swatch"><span class="chip" style="background:#e6edf3"></span>
+          <div><dt>--text-hi</dt><dd>Überschriften, Werte</dd></div></div>
+        <div class="swatch"><span class="chip" style="background:#9aa7b4"></span>
+          <div><dt>--text-mid</dt><dd>Fließtext</dd></div></div>
+        <div class="swatch"><span class="chip" style="background:#8494a3"></span>
+          <div><dt>--text-dim</dt><dd>Beschriftungen, Nebensächliches</dd></div></div>
+        <div class="swatch"><span class="chip" style="background:#f59e0b"></span>
+          <div><dt>--accent</dt><dd>genau ein Akzent</dd></div></div>
+        <div class="swatch"><span class="chip" style="background:#fbbf24"></span>
+          <div><dt>--accent-soft</dt><dd>Hover darauf</dd></div></div>
+        <div class="swatch"><span class="chip" style="background:#e5707a"></span>
+          <div><dt>--danger</dt><dd>Löschen, Fehler</dd></div></div>
+        <div class="swatch"><span class="chip" style="background:#8fd3a4"></span>
+          <div><dt>--ok</dt><dd>Erfolg</dd></div></div>
+      </dl>
+      <p class="note">Die Neutralen sind nicht grau, sondern blaustichig — sie gehören zum
+        Grund, nicht neben ihn. Dazu <code>--radius</code> 16px, <code>--radius-sm</code>
+        10px, <code>--touch</code> 44px, <code>--content-width</code> 68rem.</p>
+    </div>
+  </section>
+
+  <!-- --------------------------------------------------------- Typografie -->
+  <section>
+    <div class="section-head">
+      <span class="group">Typografie</span>
+      <p class="note">Space Grotesk für Überschriften, Knöpfe und Beschriftungen; Inter für
+        Fließtext. Die Skala steht als <code>clamp()</code> — sie skaliert von sich aus,
+        ohne eine einzige Media Query.</p>
+    </div>
+    <div class="panel">
+      <div class="scale">
+        <div class="scale-row"><span class="tag">--step-3</span>
+          <span class="sample" style="font-size:var(--step-3); font-weight:700; letter-spacing:-0.02em;">Vault</span></div>
+        <div class="scale-row"><span class="tag">--step-2</span>
+          <span class="sample" style="font-size:var(--step-2); font-weight:700;">Verwaltung</span></div>
+        <div class="scale-row"><span class="tag">--step-1</span>
+          <span class="sample" style="font-size:var(--step-1); font-weight:500;">Identitätsanbieter</span></div>
+        <div class="scale-row"><span class="tag">--step-0</span>
+          <span class="sample" style="font-size:var(--step-0); font-family:var(--font-body); color:var(--text-mid);">Fließtext in Inter, etwa 65 Zeichen breit gesetzt.</span></div>
+        <div class="scale-row"><span class="tag">--step--1</span>
+          <span class="sample" style="font-size:var(--step--1); font-family:var(--font-body); color:var(--text-dim);">Beschriftungen, Notizen, Tabellenzellen.</span></div>
+        <div class="scale-row"><span class="tag">.eyebrow</span>
+          <span class="eyebrow" style="margin:0;">Akzentzeile über der Überschrift</span></div>
+        <div class="scale-row"><span class="tag">.group</span>
+          <span class="group">Abschnittsmarke</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------- Knöpfe -->
+  <section>
+    <div class="section-head">
+      <span class="group">Knöpfe</span>
+    </div>
+    <div class="panel">
+      <div class="actions">
+        <button class="btn btn-primary">Hauptaktion</button>
+        <button class="btn">Normal</button>
+        <button class="btn btn-danger">Löschen</button>
+        <button class="btn" disabled>Gesperrt</button>
+      </div>
+<pre>&lt;button class="<b>btn btn-primary</b>"&gt;Hauptaktion&lt;/button&gt;
+&lt;button class="<b>btn</b>"&gt;Normal&lt;/button&gt;
+&lt;button class="<b>btn btn-danger</b>"&gt;Löschen&lt;/button&gt;
+&lt;button class="<b>btn</b>" disabled&gt;Gesperrt&lt;/button&gt;</pre>
+
+      <p class="note">Zeilenaktionen als runde Symbolknöpfe — vier Textknöpfe passen in
+        keine Tabellenzeile auf einem Telefon, vier Symbole schon. Die Beschriftung reist
+        in <code>title</code> <strong>und</strong> <code>aria-label</code> mit; ein Symbol
+        allein ist kein Text.</p>
+      <div class="glyphs">
+        <span class="glyph"><span>✎&#xFE0E;</span><span>Bearbeiten</span></span>
+        <span class="glyph"><span>✕&#xFE0E;</span><span>Löschen</span></span>
+        <span class="glyph"><span>★&#xFE0E;</span><span>Primär</span></span>
+        <span class="glyph"><span>◉&#xFE0E;</span><span>Ein/Aus</span></span>
+        <span class="glyph"><span>⟳&#xFE0E;</span><span>Sync</span></span>
+        <span class="glyph"><span>⧉&#xFE0E;</span><span>Kopieren</span></span>
+        <span class="glyph"><span>↺&#xFE0E;</span><span>Historie</span></span>
+        <span class="glyph"><span>↩&#xFE0E;</span><span>Zurück</span></span>
+        <span class="glyph"><span>⇩&#xFE0E;</span><span>Laden</span></span>
+        <span class="glyph"><span>⇄&#xFE0E;</span><span>Freigeben</span></span>
+        <span class="glyph"><span>⊘&#xFE0E;</span><span>Aufheben</span></span>
+        <span class="glyph"><span>⎋&#xFE0E;</span><span>Beenden</span></span>
+        <span class="glyph"><span>⏻&#xFE0E;</span><span>Sperren</span></span>
+      </div>
+      <div class="row-actions" style="justify-content:flex-start">
+        <button class="icon-btn" title="Bearbeiten" aria-label="Bearbeiten">✎&#xFE0E;</button>
+        <button class="icon-btn" title="Kopieren" aria-label="Kopieren">⧉&#xFE0E;</button>
+        <button class="icon-btn danger" title="Löschen" aria-label="Löschen">✕&#xFE0E;</button>
+      </div>
+<pre>&lt;div class="<b>row-actions</b>"&gt;
+  &lt;button class="<b>icon-btn</b>" title="Bearbeiten" aria-label="Bearbeiten"&gt;✎︎&lt;/button&gt;
+  &lt;button class="<b>icon-btn danger</b>" title="Löschen" aria-label="Löschen"&gt;✕︎&lt;/button&gt;
+&lt;/div&gt;
+
+<i>Textsymbole, keine Emoji: Emoji ignorieren color, ein roter Löschknopf
+bliebe bunt. Das angehängte ︎ erzwingt die Textform.</i></pre>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------- Formulare -->
+  <section>
+    <div class="section-head">
+      <span class="group">Formulare</span>
+      <p class="note">Die Beschriftung steht <strong>über</strong> dem Feld und bleibt dort.
+        Ein Platzhalter ist keine Beschriftung: er verschwindet beim Tippen, und ein
+        schwebendes Label schrumpft dabei auf 11 px — genau dann, wenn man es braucht.</p>
+    </div>
+    <div class="panel">
+      <form class="form" onsubmit="return false">
+        <label class="field"><span>Name</span>
+          <input type="text" value="Team-Vault"></label>
+        <label class="field"><span>Art</span>
+          <select><option>Microsoft 365</option><option>Google</option><option>Generisch (OIDC)</option></select></label>
+        <label class="field wide"><span>Tenant</span>
+          <input type="text" placeholder="contoso.onmicrosoft.com"></label>
+        <label class="field check">
+          <input type="checkbox" checked><span>Gruppen des Anbieters spiegeln</span></label>
+        <div class="actions wide">
+          <button class="btn btn-primary" type="button">Anlegen</button>
+        </div>
+      </form>
+<pre>&lt;form class="<b>form</b>"&gt;
+  &lt;label class="<b>field</b>"&gt;&lt;span&gt;Name&lt;/span&gt;
+    &lt;input type="text"&gt;&lt;/label&gt;
+  &lt;label class="<b>field wide</b>"&gt;&lt;span&gt;Tenant&lt;/span&gt;
+    &lt;input type="text" placeholder="contoso.onmicrosoft.com"&gt;&lt;/label&gt;
+  &lt;label class="<b>field check</b>"&gt;
+    &lt;input type="checkbox"&gt;&lt;span&gt;Gruppen spiegeln&lt;/span&gt;&lt;/label&gt;
+&lt;/form&gt;
+
+<i>einspaltig, ab 720 px zweispaltig; .wide überspannt beide</i></pre>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------- Meldungen -->
+  <section>
+    <div class="section-head">
+      <span class="group">Meldungen</span>
+      <p class="note">Auf dem Telefon rutscht die Meldung an den unteren Rand — dorthin, wo
+        das Auge ist, nicht an den Kopf einer Seite, an dem man längst vorbeigescrollt ist.</p>
+    </div>
+    <div class="panel">
+      <div class="msg-stack">
+        <div class="msg">Die Umleitung steht in der Zwischenablage.</div>
+        <div class="msg ok">Einstellungen gespeichert.</div>
+        <div class="msg error">Diese Adresse steht nicht auf der Liste.</div>
+      </div>
+<pre>&lt;div class="<b>msg show</b>"&gt;…&lt;/div&gt;
+&lt;div class="<b>msg show ok</b>"&gt;…&lt;/div&gt;
+&lt;div class="<b>msg show error</b>"&gt;…&lt;/div&gt;</pre>
+    </div>
+  </section>
+
+  <!-- ----------------------------------------------------------- Tabellen -->
+  <section>
+    <div class="section-head">
+      <span class="group">Tabellen</span>
+      <p class="note">Fenster schmaler als 720 px ziehen — dann wird jede Zeile zu einer
+        Karte. Kein zweites Markup: für Tastatur und Vorleser bleibt es eine Tabelle.</p>
+    </div>
+    <div class="panel">
+      <div class="table-wrap">
+        <table class="list">
+          <thead><tr><th>Adresse</th><th>Anbieter</th><th>Rolle</th><th>Konto</th><th class="right">Aktionen</th></tr></thead>
+          <tbody>
+            <tr>
+              <td data-label="Adresse">mueller@example.test</td>
+              <td data-label="Anbieter">microsoft</td>
+              <td data-label="Rolle">Administrator</td>
+              <td data-label="Konto">angemeldet 03.09.2026</td>
+              <td class="right"><div class="row-actions">
+                <button class="icon-btn" title="Rolle wechseln" aria-label="Rolle wechseln">★&#xFE0E;</button>
+                <button class="icon-btn danger" title="Von der Liste nehmen" aria-label="Von der Liste nehmen">✕&#xFE0E;</button>
+              </div></td>
+            </tr>
+            <tr>
+              <td data-label="Adresse">kollege@example.test</td>
+              <td data-label="Anbieter">microsoft</td>
+              <td data-label="Rolle">Benutzer</td>
+              <td data-label="Konto" class="off">noch nie angemeldet</td>
+              <td class="right"><div class="row-actions">
+                <button class="icon-btn" title="Rolle wechseln" aria-label="Rolle wechseln">★&#xFE0E;</button>
+                <button class="icon-btn danger" title="Von der Liste nehmen" aria-label="Von der Liste nehmen">✕&#xFE0E;</button>
+              </div></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+<pre>&lt;table class="<b>list</b>"&gt;
+  &lt;thead&gt;&lt;tr&gt;&lt;th&gt;Adresse&lt;/th&gt;&lt;th class="<b>right</b>"&gt;Aktionen&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
+  &lt;tbody&gt;&lt;tr&gt;
+    &lt;td <b>data-label</b>="Adresse"&gt;mueller@example.test&lt;/td&gt;
+    &lt;td class="<b>right</b>"&gt;&lt;div class="<b>row-actions</b>"&gt;…&lt;/div&gt;&lt;/td&gt;
+  &lt;/tr&gt;&lt;/tbody&gt;
+&lt;/table&gt;
+
+<i>data-label ist Pflicht — in der Kartenansicht steht die Zelle sonst
+ohne Bezeichnung da.</i></pre>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------ Dialoge -->
+  <section>
+    <div class="section-head">
+      <span class="group">Dialoge</span>
+      <p class="note">Das native <code>&lt;dialog&gt;</code>. <code>showModal()</code> bringt
+        Fokusfalle, Escape und <code>::backdrop</code> mit; ein Formular mit
+        <code>method="dialog"</code> schließt von selbst und verrät über
+        <code>returnValue</code>, welcher Knopf es war.</p>
+    </div>
+    <div class="panel">
+      <div class="actions">
+        <button class="btn btn-primary" id="openDialog">Mitglieder wählen</button>
+        <span class="muted" id="dialogResult">noch nichts gewählt</span>
+      </div>
+<pre>function ask(dialog){
+  return new Promise(resolve =&gt; {
+    dialog.addEventListener('close', () =&gt; resolve(dialog.<b>returnValue</b>), { once: true });
+    dialog.<b>showModal</b>();
+  });
+}
+
+if(await ask(document.getElementById('pick')) === 'save'){ … }</pre>
+      <p class="note">Damit braucht es kein <code>prompt()</code> mehr. Das ist der Punkt:
+        ein <code>prompt()</code> kann nur eine Zeile Text, also erfindet man eine Syntax —
+        und die rät niemand, schon gar nicht auf einem Telefon, wo sie in ein einzeiliges
+        Systemfenster getippt und nicht korrigiert werden kann.</p>
+    </div>
+  </section>
+
+  <!-- ----------------------------------------------------------- Einbinden -->
+  <section>
+    <div class="section-head">
+      <span class="group">Einbinden</span>
+    </div>
+    <div class="panel">
+      <div class="files">
+        <div class="file"><code>mmo.css</code><span>das Stylesheet</span></div>
+        <div class="file"><code>fonts/</code><span>vier woff2 — Space Grotesk 500/700, Inter 400/600, zusammen 74 KB</span></div>
+        <div class="file"><code>fonts/LICENSES.txt</code><span>beide OFL</span></div>
+        <div class="file"><code>README.md</code><span>diese Seite als Text</span></div>
+      </div>
+<pre>&lt;link rel="stylesheet" href="/static/<b>mmo.css</b>"&gt;</pre>
+      <p class="note">Die <code>@font-face</code>-Regeln verweisen relativ auf
+        <code>fonts/</code> — das Verzeichnis muss neben der CSS-Datei liegen. Wer die
+        Schriften weglässt, bekommt den System-Stack und verliert die Handschrift, nicht
+        die Bedienbarkeit.</p>
+      <p class="note">Es gibt keine inline-Styles. Damit läuft eine Seite unter
+        <code>style-src 'self'</code> — ohne <code>unsafe-inline</code>. Ein
+        <code>style="…"</code> im Markup wird von dieser Policy stillschweigend verworfen;
+        der Fehler zeigt sich nur als krummes Layout.</p>
+    </div>
+  </section>
+
+  <footer>
+    <p class="note">Nicht dabei: Animationen beim Scrollen, Heldenbilder, Parallaxe. In
+      einem Werkzeug stehen sie im Weg. Auch kein Hellmodus —
+      <code>color-scheme: dark</code>, und die Tokens sind darauf gerechnet.</p>
+  </footer>
+
+</div>
+
+<dialog id="pick">
+  <form method="dialog" class="dialog-body">
+    <h2>Mitglieder von team</h2>
+    <p class="note">Konten, die zu dieser Gruppe gehören.</p>
+    <div class="checks">
+      <label><input type="checkbox" checked><span>Michael Müller<span class="kind">mueller@example.test</span></span></label>
+      <label><input type="checkbox"><span>Kollege<span class="kind">kollege@example.test</span></span></label>
+      <label><input type="checkbox"><span>Aushilfe<span class="kind">aushilfe@example.test</span></span></label>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn" value="cancel">Abbrechen</button>
+      <button class="btn btn-primary" value="save">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+function ask(dialog){
+  return new Promise(resolve => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue), { once: true });
+    dialog.showModal();
+  });
+}
+
+document.getElementById('openDialog').addEventListener('click', async () => {
+  const dialog = document.getElementById('pick');
+  const answer = await ask(dialog);
+  const result = document.getElementById('dialogResult');
+  if(answer !== 'save'){
+    result.textContent = 'abgebrochen — nichts geändert';
+    return;
+  }
+  // Der Name ist der erste Textknoten der Beschriftung neben dem Kästchen -
+  // die Adresse darunter steht in einem eigenen span.
+  const chosen = Array.from(dialog.querySelectorAll('input:checked'))
+    .map(box => box.nextElementSibling.childNodes[0].textContent.trim());
+  result.textContent = chosen.length ? 'gewählt: ' + chosen.join(', ') : 'niemand gewählt';
+});
+</script>
+</body>
+</html>

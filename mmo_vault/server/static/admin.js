@@ -25,6 +25,10 @@ function cell(row, text, label){
 
 /* A round button with a symbol. The words live in title and aria-label: four
    text buttons per row do not fit on a phone, four symbols do. */
+/* The \uFE0E in every symbol below is a variation selector: it forces the
+   text presentation of a glyph a system might otherwise draw as a colour
+   emoji - and a colour emoji ignores `color`, so a red delete button would
+   stay cheerfully multicoloured. */
 function iconBtn(symbol, label, handler, danger){
   const button = document.createElement('button');
   button.type = 'button';
@@ -144,7 +148,7 @@ async function editShares(vault, current){
       });
       select.onchange = () => { entries[i].permission = select.value; };
 
-      box.append(name, select, iconBtn('✕', 'Entfernen', () => {
+      box.append(name, select, iconBtn('✕\uFE0E', 'Entfernen', () => {
         entries.splice(i, 1); draw(); fillSubjects();
       }, true));
       list.appendChild(box);
@@ -242,19 +246,19 @@ async function loadAll(){
     cell(row, String(provider.accounts), 'Konten');
     cell(row, provider.sync_groups ? 'an' : 'aus', 'Sync');
     actionCell(row, [
-      ['⧉', 'Umleitung kopieren', () => navigator.clipboard.writeText(provider.redirect_uri)
+      ['⧉\uFE0E', 'Umleitung kopieren', () => navigator.clipboard.writeText(provider.redirect_uri)
         .then(() => show('message', provider.redirect_uri, 'ok'))
         .catch(() => show('message', provider.redirect_uri, 'ok'))],
-      ['⟳', provider.sync_groups ? 'Gruppen-Sync abschalten' : 'Gruppen-Sync einschalten',
+      ['⟳\uFE0E', provider.sync_groups ? 'Gruppen-Sync abschalten' : 'Gruppen-Sync einschalten',
         () => guard(() => api('/api/providers/' + provider.id, { method:'PATCH',
           body: JSON.stringify({ sync_groups: !provider.sync_groups }) }))],
-      ...(provider.is_primary ? [] : [['★', 'Zum primären Anbieter machen',
+      ...(provider.is_primary ? [] : [['★\uFE0E', 'Zum primären Anbieter machen',
         () => guard(() => api('/api/providers/' + provider.id, { method:'PATCH',
           body: JSON.stringify({ is_primary: true }) }))]]),
-      ['◉', provider.enabled ? 'Abschalten' : 'Einschalten',
+      ['◉\uFE0E', provider.enabled ? 'Abschalten' : 'Einschalten',
         () => guard(() => api('/api/providers/' + provider.id, { method:'PATCH',
           body: JSON.stringify({ enabled: !provider.enabled }) }))],
-      ['✕', 'Löschen', () => { if(confirm('Anbieter ' + provider.name + ' löschen?'))
+      ['✕\uFE0E', 'Löschen', () => { if(confirm('Anbieter ' + provider.name + ' löschen?'))
         guard(() => api('/api/providers/' + provider.id, { method:'DELETE' })); }, true]
     ]);
     providerBody.appendChild(row);
@@ -281,10 +285,10 @@ async function loadAll(){
                                : 'noch nie angemeldet', 'Konto');
     cell(row, entry.note || '—', 'Notiz');
     actionCell(row, [
-      ['★', entry.is_admin ? 'Zum Benutzer machen' : 'Zum Administrator machen',
+      ['★\uFE0E', entry.is_admin ? 'Zum Benutzer machen' : 'Zum Administrator machen',
         () => guard(() => api('/api/allowlist/' + entry.id, { method:'PATCH',
           body: JSON.stringify({ is_admin: !entry.is_admin }) }))],
-      ['✕', 'Von der Liste nehmen', () => {
+      ['✕\uFE0E', 'Von der Liste nehmen', () => {
         if(confirm(entry.email + ' von der Liste nehmen? Ein vorhandenes Konto wird gesperrt.'))
           guard(() => api('/api/allowlist/' + entry.id, { method:'DELETE' }));
       }, true]
@@ -304,7 +308,7 @@ async function loadAll(){
     cell(row, user.is_active ? 'aktiv' : 'gesperrt', 'Status');
     cell(row, when(user.last_login_at), 'Letzte Anmeldung');
     actionCell(row, [
-      ['✎', 'Lokale Gruppen zuweisen', async () => {
+      ['✎\uFE0E', 'Lokale Gruppen zuweisen', async () => {
         const local = allGroups.filter(g => g.source === 'local');
         const chosen = await pick(
           'Gruppen von ' + user.name,
@@ -315,12 +319,12 @@ async function loadAll(){
         guard(() => api('/api/users/' + user.id, { method:'PATCH',
           body: JSON.stringify({ groups: chosen }) }));
       }],
-      ['⎋', 'Sitzungen beenden', () => guard(() =>
+      ['⎋\uFE0E', 'Sitzungen beenden', () => guard(() =>
         api('/api/users/' + user.id + '/revoke-sessions', { method:'POST' }))],
-      ['⏻', user.is_active ? 'Konto sperren' : 'Konto freigeben',
+      ['⏻\uFE0E', user.is_active ? 'Konto sperren' : 'Konto freigeben',
         () => guard(() => api('/api/users/' + user.id, { method:'PATCH',
           body: JSON.stringify({ is_active: !user.is_active }) }))],
-      ['✕', 'Konto löschen', () => { if(confirm('Konto ' + user.name + ' löschen?'))
+      ['✕\uFE0E', 'Konto löschen', () => { if(confirm('Konto ' + user.name + ' löschen?'))
         guard(() => api('/api/users/' + user.id, { method:'DELETE' })); }, true]
     ]);
     userBody.appendChild(row);
@@ -342,7 +346,7 @@ async function loadAll(){
     cell(row, group.source === 'local' ? '—' : when(group.last_synced_at), 'Letzter Sync');
     const actions = [];
     if(group.source === 'local'){
-      actions.push(['✎', 'Mitglieder wählen', async () => {
+      actions.push(['✎\uFE0E', 'Mitglieder wählen', async () => {
         const chosen = await pick(
           'Mitglieder von ' + group.name,
           'Konten, die zu dieser Gruppe gehören.',
@@ -353,7 +357,7 @@ async function loadAll(){
           body: JSON.stringify({ members: chosen }) }));
       }]);
     }
-    actions.push(['✕', 'Gruppe löschen', () => {
+    actions.push(['✕\uFE0E', 'Gruppe löschen', () => {
       if(confirm('Gruppe ' + group.name + ' löschen?'))
         guard(() => api('/api/groups/' + group.id, { method:'DELETE' }));
     }, true]);
@@ -379,17 +383,17 @@ async function loadAll(){
       ? vault.generations + ' × ' + formatBytes(vault.history_bytes) : '—', 'Historie');
 
     const actions = [
-      ['⇄', 'Freigaben bearbeiten', async () => {
+      ['⇄\uFE0E', 'Freigaben bearbeiten', async () => {
         const entries = await editShares(vault, access);
         if(entries === null) return;
         guard(() => api('/api/vaults/' + vault.id + '/access',
           { method:'PUT', body: JSON.stringify({ entries }) }));
       }]
     ];
-    if(vault.generations) actions.push(['↺', 'Historie ansehen', () => showHistory(vault)]);
-    if(vault.locked_by) actions.push(['⊘', 'Sperre brechen', () => guard(() =>
+    if(vault.generations) actions.push(['↺\uFE0E', 'Historie ansehen', () => showHistory(vault)]);
+    if(vault.locked_by) actions.push(['⊘\uFE0E', 'Sperre brechen', () => guard(() =>
       api('/api/vaults/' + vault.id + '/lock?force=1', { method:'DELETE' }))]);
-    actions.push(['✕', 'Vault löschen', () => {
+    actions.push(['✕\uFE0E', 'Vault löschen', () => {
       if(confirm('Vault ' + vault.name + ' mit allen Daten löschen?'))
         guard(() => api('/api/vaults/' + vault.id, { method:'DELETE' }));
     }, true]);
@@ -443,10 +447,10 @@ async function showHistory(vault){
     cell(row, formatBytes(generation.size_bytes), 'Größe');
     cell(row, generation.note || '—', 'Vermerk');
     actionCell(row, [
-      ['⇩', 'Herunterladen', () => {
+      ['⇩\uFE0E', 'Herunterladen', () => {
         location.href = '/api/vaults/' + vault.id + '/history/' + generation.seq + '/content';
       }],
-      ['↩', 'Wiederherstellen', () => guard(async () => {
+      ['↩\uFE0E', 'Wiederherstellen', () => guard(async () => {
         const lock = await api('/api/vaults/' + vault.id + '/lock', { method:'POST' });
         try{
           await api('/api/vaults/' + vault.id + '/history/' + generation.seq + '/restore',
@@ -458,7 +462,7 @@ async function showHistory(vault){
         dialog.close('done');
         show('message', 'Stand #' + generation.seq + ' wiederhergestellt — als neue Generation.', 'ok');
       })],
-      ['✕', 'Generation löschen', () => {
+      ['✕\uFE0E', 'Generation löschen', () => {
         if(confirm('Generation #' + generation.seq + ' endgültig löschen?'))
           guard(async () => {
             await api('/api/vaults/' + vault.id + '/history/' + generation.seq, { method:'DELETE' });

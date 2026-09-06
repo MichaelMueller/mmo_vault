@@ -176,48 +176,57 @@ h1.brand{
   margin: 0 0 28px;
 }
 
+/* The label stands above the field and stays there.
+
+   The floating label it replaces doubled as the placeholder: the moment
+   someone typed, the only thing naming the field shrank to 11px - the hardest
+   text on the screen, and on a phone the one you most need while filling a
+   form. column-reverse puts the label first visually while the markup keeps
+   input-then-label, so every `for`/`id` pair and every JavaScript lookup in
+   this file stays exactly as it was. */
 .field{
-  position:relative;
-  margin-bottom:18px;
+  display:flex;
+  flex-direction:column-reverse;
+  gap:6px;
+  margin-bottom:16px;
+}
+.field label{
+  font-family: var(--font-display);
+  font-size:13px;
+  font-weight:500;
+  color: var(--on-surface-variant);
 }
 .field input, .field select, .field textarea{
   width:100%;
-  background: var(--surface-container-high);
-  border: 1px solid var(--outline);
+  background: var(--surface);
+  border: 1px solid var(--outline-variant);
   color: var(--on-surface);
   border-radius: var(--radius-s);
-  padding: 16px 14px 8px;
-  font-size:15px;
+  padding: 11px 13px;
+  /* 16px keeps iOS from zooming in on focus - below that it does, and the
+     page never zooms back out. */
+  font-size:16px;
   outline:none;
   transition: border-color .15s;
 }
-.field textarea{padding-top:14px; resize:vertical; min-height:60px;}
+.field textarea{resize:vertical; min-height:64px;}
+/* An outline rather than a thicker border: a border that grows on focus moves
+   the text inside it by a pixel, which is visible as a twitch. */
 .field input:focus, .field select:focus, .field textarea:focus{
-  border-color: var(--primary);
-  border-width:2px;
-  padding-left:13px;
+  border-color:transparent;
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
-.field label{
-  position:absolute; left:14px; top:14px;
-  color: var(--on-surface-variant);
-  font-size:15px;
-  pointer-events:none;
-  transition: all .15s ease;
-  background:transparent;
+.field input::placeholder, .field textarea::placeholder{
+  color: var(--on-surface-variant); opacity:.45;
 }
-.field input:focus + label,
-.field input:not(:placeholder-shown) + label,
-.field textarea:focus + label,
-.field textarea:not(:placeholder-shown) + label,
-.field.filled label{
-  top:4px; font-size:11px; color: var(--primary);
-}
-.field input::placeholder, .field textarea::placeholder{color:transparent;}
 
 .btn{
   border:none;
-  border-radius: 20px;
-  padding: 13px 24px;
+  /* Pill-shaped and in the display font, like the buttons of the site. */
+  border-radius: 999px;
+  padding: 12px 24px;
+  font-family: var(--font-display);
   font-size:14.5px;
   font-weight:600;
   cursor:pointer;
@@ -235,9 +244,9 @@ h1.brand{
 .btn-outline{background:transparent; border:1px solid var(--outline); color: var(--on-surface);}
 .btn-outline:hover{background: var(--surface-container-high);}
 .btn-text{background:transparent; color: var(--primary); padding:10px 12px;}
-.btn-text:hover{background: rgba(212,175,106,.08);}
+.btn-text:hover{background: rgba(245,158,11,.10);}
 .btn-block{width:100%;}
-.btn-danger{background: var(--error-container); color:#ffdad6;}
+.btn-danger{background: var(--error-container); color:#fbdcdf;}
 .btn:disabled{opacity:.45; cursor:not-allowed;}
 
 .lock-actions{display:flex; flex-direction:column; gap:10px; margin-top:8px;}
@@ -287,7 +296,7 @@ h1.brand{
   font-size:13px; text-align:center; padding:10px 12px; border-radius:var(--radius-s);
   margin-bottom:14px; display:none;
 }
-.status-msg.error{display:block; background: var(--error-container); color:#ffdad6;}
+.status-msg.error{display:block; background: var(--error-container); color:#fbdcdf;}
 .status-msg.info{display:block; background: var(--secondary-container); color: var(--on-secondary-container);}
 
 /* Server mode: account row, vault list and the divider towards the local file. */
@@ -317,7 +326,7 @@ h1.brand{
 #appScreen{display:none; flex:1; flex-direction:column; min-height:100vh; min-height:100dvh;}
 .topbar{
   position:sticky; top:0; z-index:20;
-  background: rgba(18,22,20,.85);
+  background: rgba(11,15,20,.85);
   backdrop-filter: blur(10px);
   border-bottom:1px solid var(--outline-variant);
   padding: 14px 20px;
@@ -598,8 +607,11 @@ h1.brand{
 .cf-edit{display:grid; grid-template-columns:minmax(0,1fr) auto 30px; gap:6px 8px; align-items:start;
   margin-top:10px; padding:10px; border-radius:var(--radius-s); background:var(--surface-container-high);}
 .cf-edit input, .cf-edit select, .cf-edit textarea{
-  width:100%; box-sizing:border-box; background:var(--surface-container-highest); color:var(--on-surface);
-  border:1px solid var(--outline-variant); border-radius:8px; padding:8px 10px; font:inherit; font-size:13.5px;}
+  width:100%; box-sizing:border-box; background:var(--surface); color:var(--on-surface);
+  border:1px solid var(--outline-variant); border-radius:var(--radius-s);
+  padding:9px 11px; font:inherit; font-size:16px;}
+.cf-edit input:focus, .cf-edit select:focus, .cf-edit textarea:focus{
+  border-color:transparent; outline:2px solid var(--primary); outline-offset:1px;}
 .cf-edit textarea{font-family:var(--font-mono); resize:vertical; min-height:64px;}
 .cf-edit .cf-value{grid-column:1 / -1;}
 .row-actions{display:flex; gap:2px; flex-shrink:0;}
@@ -635,7 +647,7 @@ h1.brand{
 /* ---------- Dialogs ---------- */
 .overlay{
   display:none; position:fixed; inset:0; z-index:50;
-  background: rgba(6,8,7,.6); backdrop-filter: blur(2px);
+  background: rgba(6,9,13,.65); backdrop-filter: blur(2px);
   align-items:center; justify-content:center; padding:20px;
 }
 .overlay.show{display:flex;}
@@ -688,7 +700,7 @@ h1.brand{
   font-size:13.5px; cursor:pointer;
 }
 .menu-pop button:hover{background:var(--surface-container-high);}
-.menu-pop button.danger{color:#ffb4ab;}
+.menu-pop button.danger{color: var(--error);}
 .menu-pop svg{width:15px;height:15px;fill:currentColor;}
 
 /* Only the trigger button lives in the topbar. Backdrop and sheet sit
@@ -699,7 +711,7 @@ h1.brand{
 .more-menu-wrap{display:none; flex-shrink:0;}
 
 .more-menu-backdrop{
-  display:none; position:fixed; inset:0; background:rgba(6,8,7,.55);
+  display:none; position:fixed; inset:0; background:rgba(6,9,13,.55);
   z-index:150; backdrop-filter: blur(1px);
 }
 .more-menu-backdrop.show{display:block;}
@@ -776,13 +788,6 @@ h1.brand{
      column-reverse moves the primary action (last in the markup) to the top. */
   .dialog-actions{flex-direction:column-reverse; align-items:stretch; gap:10px;}
   .dialog-actions .btn{width:100%;}
-  .field input, .field select, .field textarea{font-size:16px;}
-  .field label{font-size:16px;}
-  .field input:focus + label,
-  .field input:not(:placeholder-shown) + label,
-  .field textarea:focus + label,
-  .field textarea:not(:placeholder-shown) + label,
-  .field.filled label{font-size:11.5px;}
   #tagInputField{font-size:15px; padding:8px 2px;}
   .btn{padding:14px 22px;}
 }
@@ -5207,7 +5212,8 @@ const entryOverlay = document.getElementById('entryDialogOverlay');
 function setNotesTab(preview){
   document.getElementById('tabNotesEdit').classList.toggle('active', !preview);
   document.getElementById('tabNotesPreview').classList.toggle('active', preview);
-  document.getElementById('notesFieldWrap').style.display = preview ? 'none' : 'block';
+  // Empty, not 'block': the stylesheet makes this a flex column.
+  document.getElementById('notesFieldWrap').style.display = preview ? 'none' : '';
   const target = document.getElementById('notesPreview');
   target.style.display = preview ? 'block' : 'none';
   if(preview){

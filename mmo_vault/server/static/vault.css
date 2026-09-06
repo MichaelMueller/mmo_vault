@@ -443,9 +443,9 @@ code {
    so none of that has to be built by hand. */
 dialog {
   width: min(32rem, calc(100vw - 1.5rem));
-  /* Der Browser zentriert einen modalen Dialog über margin:auto - und der
-     Reset oben (*{margin:0}) nimmt es ihm wieder weg. Ohne diese Zeile klebt
-     er in der linken oberen Ecke. */
+  /* The browser centres a modal dialog with margin:auto - and the reset at
+     the top (*{margin:0}) takes that away again. Without this line it sits in
+     the top left corner. */
   margin: auto;
   padding: 0;
   color: var(--text-mid);

@@ -18,7 +18,7 @@ An optional server exists for the case the single file cannot cover: several peo
 - **Custom fields** on free-text entries: any number of labelled fields — a line of text, a password, or a multi-line block. Each row carries a copy button, and tapping the row copies as well.
 - **2FA/TOTP** per RFC 6238, including 8 digits and SHA-256/512. QR codes import as an image where the browser offers `BarcodeDetector`.
 - **File attachments** in their own encrypted blocks, decrypted on download rather than on unlock.
-- **Tags, full-text search and field filters** (`id=42`, `tag=work`, `typ=freitext`), combinable; `#search=…` as a deep link.
+- **Tags, full-text search and field filters** (`id=42`, `tag=work`, `typ=freitext`), combinable. Tapping an entry's number copies a way back to it: on the server a link that carries the vault and the search (`#vault=…&search=…`), locally the search expression. The fragment is never a query string — fragments are not sent to the server, and a search term here is typically an account name.
 - **Record versions and a trash.** Every change keeps the previous state; restoring is itself reversible. Nothing expires on its own — the application warns about the file size and deletes in bulk on request.
 - **CSV import** with fixed English column names and a template in the dialog.
 - **Auto-lock** with countdown, 5 minutes by default. Locking discards keys, entries and revealed values.

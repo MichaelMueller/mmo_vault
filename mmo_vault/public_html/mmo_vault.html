@@ -5,6 +5,11 @@
      and style deliberately live in this single file. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- A vault dial: ring, four spokes, hub. It reads at 16px, where a padlock
+     turns into a smudge, and it is the application's own object rather than a
+     generic security icon. A data: URI, because the file stays one file - and
+     a data: URI opens no connection, so the promise above holds. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0f14'/%3E%3Cpath d='M11 14.5V11a5 5 0 0 1 10 0v3.5' fill='none' stroke='%23f59e0b' stroke-width='2.8' stroke-linecap='round'/%3E%3Crect x='7.5' y='14' width='17' height='12.5' rx='3.2' fill='%23f59e0b'/%3E%3Cpath d='M16 18.2a1.9 1.9 0 0 0-1 3.5v1.6a1 1 0 0 0 2 0v-1.6a1.9 1.9 0 0 0-1-3.5z' fill='%230b0f14'/%3E%3C/svg%3E">
 <title>MMO Vault — lokaler Passwortmanager</title>
 <style>
 /* Space Grotesk, embedded rather than fetched: the file has to stay one
@@ -1442,7 +1447,9 @@ const I18N = {
     toast_entry_duplicated: 'Eintrag dupliziert — nicht vergessen zu speichern.',
     hist_entry_duplicated: 'Eintrag dupliziert',
     entry_num_tt: 'Nummer — antippen kopiert den Suchausdruck',
+    entry_num_link_tt: 'Nummer — antippen kopiert den Link zu diesem Eintrag',
     toast_entry_num_copied: 'Suchausdruck kopiert',
+    toast_entry_link_copied: 'Link kopiert',
     notes_show_more: 'mehr anzeigen',
     notes_show_less: 'weniger anzeigen',
     tab_edit: 'Bearbeiten',
@@ -1732,7 +1739,9 @@ const I18N = {
     toast_entry_duplicated: 'Entry duplicated — remember to save.',
     hist_entry_duplicated: 'Entry duplicated',
     entry_num_tt: 'Number — tap to copy the search expression',
+    entry_num_link_tt: 'Number — tap to copy the link to this entry',
     toast_entry_num_copied: 'Search expression copied',
+    toast_entry_link_copied: 'Link copied',
     notes_show_more: 'show more',
     notes_show_less: 'show less',
     tab_edit: 'Edit',
@@ -2993,6 +3002,14 @@ async function refreshServerVaults(){
       row.onclick = () => openServerVault(vault);
       list.appendChild(row);
     });
+
+    if(pendingVaultFromUrl){
+      const wanted = vaults.find(vault => vault.id === pendingVaultFromUrl);
+      // Once, and only once: the list is redrawn every time the application
+      // locks, and a second run would bounce straight back into the vault.
+      pendingVaultFromUrl = null;
+      if(wanted) openServerVault(wanted);
+    }
   }catch(err){
     list.textContent = t('err_server_list') + (err.message || err);
   }
@@ -3226,15 +3243,20 @@ async function tryUnlockPendingVault(){
    The address may only prefill the search field - no unlocking, no opening of an
    entry, nothing that changes state. */
 let pendingSearchFromUrl = null;
+let pendingVaultFromUrl = null;
 
 function readSearchFromUrl(){
   const hash = location.hash.replace(/^#/, '');
   if(!hash) return;
-  let expression = null;
+  let parameters = null;
   try{
-    expression = new URLSearchParams(hash).get('search');
+    parameters = new URLSearchParams(hash);
   }catch(err){ return; }
-  if(!expression) return;
+  const expression = parameters.get('search');
+  // Which vault the link means. Only useful in server mode, and only ever a
+  // preselection - the master password is still asked for.
+  pendingVaultFromUrl = parameters.get('vault');
+  if(!expression && !pendingVaultFromUrl) return;
   pendingSearchFromUrl = expression;
   // Remove it from the address bar so the term does not linger in history and
   // address bar autocompletion.
@@ -4959,9 +4981,11 @@ function renderEntries(){
     const numEl = card.querySelector('[data-role="entrynum"]');
     if(Number.isInteger(entry.num)){
       numEl.textContent = '#' + entry.num;
-      // Tapping copies the finished search expression - that makes the entry easy
-      // to find again or to link to.
-      numEl.onclick = () => copyToClipboard('id=' + entry.num, 'toast_entry_num_copied');
+      numEl.onclick = () => {
+        const reference = entryReference(entry.num);
+        copyToClipboard(reference.text, reference.key);
+      };
+      numEl.title = t(isServerMode() ? 'entry_num_link_tt' : 'entry_num_tt');
     } else {
       numEl.remove();
     }
@@ -5079,6 +5103,30 @@ function renderEntries(){
 }
 
 /* ---------- TOTP live update ---------- */
+
+/* What tapping the number of an entry puts on the clipboard.
+
+   On the server that is a link: the address of the application, the vault it
+   is open on, and the search that lands on this entry. Whoever receives it
+   clicks once, signs in if needed, and is there.
+
+   Locally it stays the search expression. A file:// address is no use to
+   anybody else, and the expression is what one pastes into the search field.
+   The fragment carries it, never a query string: fragments are not sent to the
+   server, and a search term here is typically an account name. */
+function entryReference(num){
+  const expression = 'id=' + num;
+  if(!isServerMode()) return { text: expression, key: 'toast_entry_num_copied' };
+  const parts = [];
+  if(state.source && state.source.kind === 'server' && state.source.id){
+    parts.push('vault=' + encodeURIComponent(state.source.id));
+  }
+  parts.push('search=' + encodeURIComponent(expression));
+  return {
+    text: location.origin + location.pathname + '#' + parts.join('&'),
+    key: 'toast_entry_link_copied'
+  };
+}
 
 function startTotpTicker(){
   clearInterval(totpTickHandle);

@@ -207,9 +207,9 @@ async function pick(title, hint, options, selected){
   return Array.from(list.querySelectorAll('input:checked')).map(box => box.value);
 }
 
-/* Vierter Eintrag: wie viele gespeicherte Einheiten eine angezeigte sind.
-   Die API rechnet in Bytes - das ist die ehrliche Einheit für eine Grenze -,
-   aber niemand gibt 26214400 von Hand ein. */
+/* Fourth entry: how many stored units make one displayed unit. The API
+   keeps counting in bytes - that is the honest unit for a limit - but nobody
+   types 26214400 by hand. */
 const MB = 1024 * 1024;
 
 const SETTINGS = [
@@ -424,7 +424,7 @@ async function loadAll(){
       input.checked = !!settings[key];
       field.append(input, caption);
     } else if(scale){
-      // Auf zwei Stellen gerundet: 25 MB soll als 25 dastehen, nicht als
+      // Rounded to two places: 25 MB should read as 25, not as
       // 24.999999999.
       input.value = Math.round((settings[key] / scale) * 100) / 100;
       input.step = '0.5';
@@ -451,7 +451,7 @@ let uploadTarget = null;
 function chooseUpload(vault){
   uploadTarget = vault;
   const input = document.getElementById('uploadInput');
-  // Leeren, sonst löst dieselbe Datei zweimal hintereinander kein change aus.
+  // Cleared, or picking the same file twice in a row fires no change event.
   input.value = '';
   input.click();
 }
@@ -474,7 +474,7 @@ document.getElementById('uploadInput').onchange = () => {
       body: file
     });
     let body = null;
-    try{ body = await response.json(); }catch(err){ /* leerer Körper */ }
+    try{ body = await response.json(); }catch(err){ /* empty body */ }
     if(!response.ok) throw new Error((body && body.detail) || ('HTTP ' + response.status));
     show('message', 'Hochgeladen als Generation #' + body.generation
       + (body.replaced ? ' — der vorige Stand steht in der Historie.' : '.'), 'ok');

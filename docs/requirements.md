@@ -205,12 +205,13 @@ Entfallen seit 2.1.0: die früheren SEC-33 bis SEC-39 und SEC-46 (Passkeys, Pass
 | FUN-17 | Bei leerem Ergebnis MUSS unterschieden werden zwischen „noch keine Einträge angelegt" und „Suche/Filter ohne Treffer". |
 | FUN-17a | Jeder Eintrag MUSS eine kurze, fortlaufende Nummer tragen, die bei der Anlage vergeben wird und **nie wiederverwendet** wird. Der Zähler wird mitverschlüsselt gespeichert; das Maximum der vorhandenen Nummern zu nehmen wäre unzulässig, weil nach dem Löschen des höchsten Eintrags ein gespeicherter Verweis auf einen anderen Eintrag zeigen würde. |
 | FUN-17b | Einträge aus Dateien ohne Nummern MÜSSEN beim Entsperren welche erhalten, in Anlagereihenfolge, und der Vault MUSS dabei als ungespeichert markiert werden. |
-| FUN-17c | Die Nummer MUSS auf der Karte sichtbar sein und beim Antippen den zugehörigen Suchausdruck in die Zwischenablage legen. |
+| FUN-17c | Die Nummer MUSS auf der Karte sichtbar sein und beim Antippen einen Verweis auf den Eintrag in die Zwischenablage legen. Im **Serverbetrieb** ist das ein Link auf die Anwendung, der den Vault und den Suchausdruck mitbringt; lokal bleibt es der Suchausdruck, weil eine `file://`-Adresse für niemanden sonst brauchbar ist. Was kopiert wurde, MUSS die Meldung benennen. |
 | FUN-17d | Die Suche MUSS Feldfilter der Form `schlüssel=wert` unterstützen, mindestens `id`, `tag`, `typ`, `benutzer`, `titel`. Mehrere Filter und freie Begriffe verknüpfen mit UND, ebenso mit den Filter-Chips. Ein unbekannter Schlüssel MUSS als Volltext behandelt werden, damit nichts stillschweigend wegfällt. |
 | FUN-17e | `id=` MUSS sowohl die fortlaufende Nummer (mit und ohne `#`) als auch die interne ID akzeptieren. |
 | FUN-17j | Feldwerte MÜSSEN in Anführungszeichen (einfach oder doppelt) stehen dürfen, damit Werte mit Leerzeichen möglich sind. Ein Zitat ohne Schlüssel ergibt eine Phrasensuche. |
 | FUN-17k | Ein nicht geschlossenes Anführungszeichen DARF die Suche nicht stören. Die Suche läuft bei jedem Tastendruck; während des Tippens ist das Zitat zwangsläufig eine Zeit lang offen. |
 | FUN-17f | Ein Suchausdruck KANN über das Adress-Fragment `#search=…` vorbelegt werden. Er MUSS ausschließlich das Suchfeld füllen — kein Entsperren, kein Öffnen eines Eintrags, nichts Zustandsänderndes. Nach dem Anwenden MUSS er aus der Adresse entfernt werden. |
+| FUN-17l | `#vault=…` KANN im Serverbetrieb einen Vault vorauswählen. Es DARF nur die Auswahl vorwegnehmen — das Master-Passwort wird weiterhin abgefragt — und MUSS genau einmal greifen: die Vault-Liste wird bei jedem Sperren neu gezeichnet, und ein zweiter Lauf würde direkt wieder hineinspringen. |
 | FUN-17g | Für diesen Zweck DARF KEIN Query-String verwendet werden. Query-Strings werden an den Server übertragen und landen im Zugriffsprotokoll; ein Suchbegriff ist hier typischerweise ein Kontoname. Fragmente werden nie gesendet. |
 | FUN-17h | Ein Eintrag MUSS duplizierbar sein. Das Duplikat MUSS eine neue ID und Nummer erhalten und **eigene Anhangs-IDs mit eigenen Kopien der Rohdaten**. Gemeinsam genutzte Anhangs-IDs sind unzulässig, weil beide Einträge dann auf denselben verschlüsselten Block zeigen und das Löschen des einen den anderen beeinflusst. |
 | FUN-17i | Scheitert das Entschlüsseln eines Anhangs beim Duplizieren, DARF kein Teil-Duplikat entstehen. |
@@ -655,6 +656,7 @@ Abgehakte Punkte sind nachweisbar geprüft — die Krypto-, Datenintegritäts-, 
 - [x] Nach einer Migration im Prozess protokolliert der Dienst weiterhin
 - [x] Injektion: genau zwei Änderungen, Datei auf dem Datenträger unverändert, Adapter vor dem Anwendungsskript, `/api/injection` zeigt den Block
 - [x] Anmeldeseite zeigt nur Provider-Schaltflächen, kein Passwortfeld
+- [x] Antippen der Nummer kopiert im Serverbetrieb einen Link mit Vault und Suchausdruck, lokal den Suchausdruck; `#vault=` wählt den Vault genau einmal vor
 - [x] Serverseiten ohne inline-Style und inline-Skript; Stylesheet, Skripte und Schriften kommen unter `/static` vom Dienst
 - [x] Verwaltung bei 390 px: kein Querscrollen, Tabellenzeilen werden zu Karten, Aktionsziele mindestens 44 px
 - [x] Freigaben, Gruppenmitglieder und Kontogruppen werden über `<dialog>` mit Auswahllisten gepflegt; kein `prompt()` mehr im Projekt

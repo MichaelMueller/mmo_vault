@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session as DbSession
 
-from .. import deps, injection
+from .. import deps, injection, sessions
 from ..config import Config
 from ..models import Provider, Session, User
 from ..routing import UnitOfWork
@@ -33,12 +33,49 @@ def login_page(
         .filter(Provider.enabled.is_(True))
         .order_by(Provider.is_primary.desc(), Provider.name)
     )
-    # ?denied=1 comes from a refused callback: the page says so, without saying why.
+    query = request.query_params
+
+    # Straight to the provider when there is nothing to choose. The service has
+    # no way of knowing whether the browser is signed in there - that is the
+    # provider's business (SEC-33) - but it does not have to ask for a click to
+    # find out: the provider lets an existing sign-in through on its own.
+    #
+    # Three things keep the page on screen: ?choose (signing out must not sign
+    # back in), ?denied and ?error (the callback sent the browser here to read
+    # a message, and a loop would hide it).
+    if not any(flag in query for flag in ("choose", "denied", "error")):
+        target = _provider_to_resume(providers, request.cookies.get(sessions.REMEMBER_COOKIE))
+        if target is not None:
+            return RedirectResponse(f"/auth/oidc/{target.name}", status_code=303)
+
     return templates.TemplateResponse(
         request,
         "login.html",
-        {"providers": providers, "origin": config.origin, "denied": "denied" in request.query_params},
+        {
+            "providers": providers,
+            "origin": config.origin,
+            # ?denied=1 comes from a refused callback: the page says so, without
+            # saying why. ?error=1 is the provider not completing the sign-in.
+            "denied": "denied" in query,
+            "error": "error" in query,
+            "choose": "choose" in query,
+        },
     )
+
+
+def _provider_to_resume(providers: list[Provider], remembered: str | None) -> Provider | None:
+    """The provider to send the browser to without asking, or None.
+
+    The one it used last time, if that still exists and is enabled; otherwise
+    the only one there is. With several providers and no memory of a previous
+    choice the question is real, and the page asks it.
+    """
+    for provider in providers:
+        if remembered and provider.name == remembered:
+            return provider
+    if len(providers) == 1:
+        return providers[0]
+    return None
 
 
 @router.get("/admin", response_class=HTMLResponse)

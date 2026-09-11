@@ -8,7 +8,7 @@ import json
 import pytest
 
 from mmo_vault.server import db, storage
-from mmo_vault.server.models import VaultLock, utcnow
+from mmo_vault.server.models import AuditLog, VaultLock, utcnow
 
 from .conftest import HEADERS, user_client
 
@@ -59,6 +59,24 @@ def test_a_new_vault_is_an_empty_shell(admin, vault_id):
     assert listed["permission"] is None
     assert listed["manage"] is True
     assert admin.get(f"/api/vaults/{vault_id}/content").status_code == 403
+
+
+def test_renaming_changes_the_label_and_nothing_else(admin, vault_id):
+    share(admin, vault_id, "Admin")
+    renamed = admin.patch(f"/api/vaults/{vault_id}", headers=HEADERS,
+                          json={"name": "  Firma  ", "description": " alle "})
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json()["name"] == "Firma"
+    assert renamed.json()["description"] == "alle"
+    listed = admin.get("/api/vaults").json()[0]
+    assert listed["id"] == vault_id and listed["name"] == "Firma"
+    assert listed["permission"] == "readwrite"
+    # A vault without a name is a vault nobody can talk about.
+    assert admin.patch(f"/api/vaults/{vault_id}", headers=HEADERS, json={"name": ""}).status_code == 422
+    assert admin.patch(f"/api/vaults/{vault_id}", headers=HEADERS, json={"name": "   "}).status_code == 400
+    with db.session_scope() as session:
+        entry = session.query(AuditLog).filter(AuditLog.action == "vault_renamed").one()
+        assert entry.target == "Firma" and "Team-Vault" in entry.detail
 
 
 def test_an_administrator_needs_an_entry_like_everyone_else(admin, vault_id):

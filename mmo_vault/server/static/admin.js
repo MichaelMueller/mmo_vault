@@ -52,6 +52,18 @@ function actionCell(row, actions){
   return td;
 }
 
+/* A table with nothing in it says so, instead of showing a head row over
+   nothing. */
+function emptyRow(tbody, text, columns){
+  const row = document.createElement('tr');
+  const td = document.createElement('td');
+  td.className = 'empty';
+  td.colSpan = columns;
+  td.textContent = text;
+  row.appendChild(td);
+  tbody.appendChild(row);
+}
+
 async function guard(action){
   try{ await action(); await loadAll(); }
   catch(err){ show('message', err.message || String(err)); }
@@ -78,6 +90,34 @@ function ask(dialog){
     dialog.addEventListener('close', () => resolve(dialog.returnValue), { once: true });
     dialog.showModal();
   });
+}
+
+/* Enter in a text field submits the form through its *first* submit button -
+   and that is "Abbrechen", which stands left of the primary action. Turning
+   the cancel buttons into plain buttons that close the dialog leaves Enter to
+   the one button that should have it. */
+document.querySelectorAll('dialog button[value="cancel"]').forEach(button => {
+  button.type = 'button';
+  button.onclick = () => button.closest('dialog').close('cancel');
+});
+
+/* Name and description of a vault - for a new one (vault is null) and for
+   renaming an existing one. Returns {name, description} or null on cancel. */
+async function editVault(vault){
+  const dialog = document.getElementById('vaultDialog');
+  const name = document.getElementById('vName');
+  const description = document.getElementById('vDesc');
+  document.getElementById('vaultTitle').textContent = vault ? 'Vault umbenennen' : 'Vault anlegen';
+  document.getElementById('vaultSubmit').textContent = vault ? 'Speichern' : 'Anlegen';
+  document.getElementById('vaultHint').textContent = vault
+    ? 'Der Name ist ein Etikett: Freigaben, Datei und Historie bleiben, wie sie sind.'
+    : 'Ein neuer Vault ist eine leere Hülle. Angelegt wird er im Browser des ersten '
+      + 'Benutzers, der ein Master-Passwort vergibt — der Server sieht es nie. Eine '
+      + 'vorhandene Vault-Datei lässt sich danach über ⇧ hochladen.';
+  name.value = vault ? vault.name : '';
+  description.value = vault ? (vault.description || '') : '';
+  if(await ask(dialog) !== 'save') return null;
+  return { name: name.value.trim(), description: description.value.trim() };
 }
 
 /* Shares of one vault. Returns the new set of entries, or null on cancel. */
@@ -268,6 +308,7 @@ async function loadAll(){
     ]);
     providerBody.appendChild(row);
   });
+  if(!providers.length) emptyRow(providerBody, 'Noch kein Anbieter eingerichtet.', 7);
 
   const select = document.getElementById('aProvider');
   select.innerHTML = '';
@@ -300,6 +341,7 @@ async function loadAll(){
     ]);
     allowBody.appendChild(row);
   });
+  if(!allow.length) emptyRow(allowBody, 'Noch niemand auf der Liste.', 6);
 
   // ---- accounts --------------------------------------------------------
   const userBody = document.querySelector('#users tbody');
@@ -334,6 +376,7 @@ async function loadAll(){
     ]);
     userBody.appendChild(row);
   });
+  if(!users.length) emptyRow(userBody, 'Noch kein Konto — es entsteht beim ersten Login.', 7);
 
   // ---- groups ----------------------------------------------------------
   const groupBody = document.querySelector('#groups tbody');
@@ -369,6 +412,7 @@ async function loadAll(){
     actionCell(row, actions);
     groupBody.appendChild(row);
   });
+  if(!groups.length) emptyRow(groupBody, 'Noch keine Gruppe.', 5);
 
   // ---- vaults ----------------------------------------------------------
   const vaultBody = document.querySelector('#vaults tbody');
@@ -388,6 +432,12 @@ async function loadAll(){
       ? vault.generations + ' × ' + formatBytes(vault.history_bytes) : '—', 'Historie');
 
     const actions = [
+      ['✎\uFE0E', 'Umbenennen', async () => {
+        const values = await editVault(vault);
+        if(values === null) return;
+        guard(() => api('/api/vaults/' + vault.id,
+          { method:'PATCH', body: JSON.stringify(values) }));
+      }],
       ['⇄\uFE0E', 'Freigaben bearbeiten', async () => {
         const entries = await editShares(vault, access);
         if(entries === null) return;
@@ -407,6 +457,7 @@ async function loadAll(){
     actionCell(row, actions);
     vaultBody.appendChild(row);
   }
+  if(!vaultList.length) emptyRow(vaultBody, 'Noch kein Vault.', 6);
 
   // ---- settings --------------------------------------------------------
   const form = document.getElementById('settingsForm');
@@ -558,51 +609,62 @@ function updateProviderForm(){
 document.getElementById('pKind').onchange = updateProviderForm;
 updateProviderForm();
 
-document.getElementById('btnAddProvider').onclick = () => guard(async () => {
-  const kind = document.getElementById('pKind').value;
-  const where = document.getElementById('pTenant').value.trim();
-  await api('/api/providers', { method:'POST', body: JSON.stringify({
-    name: document.getElementById('pName').value.trim(),
-    kind,
-    tenant: kind === 'microsoft' ? where : null,
-    issuer: kind === 'generic' ? where : '',
-    client_id: document.getElementById('pClientId').value.trim(),
-    client_secret: document.getElementById('pSecret').value,
-    sync_groups: document.getElementById('pSync').checked
-  })});
-  ['pName','pTenant','pClientId','pSecret'].forEach(id => document.getElementById(id).value = '');
-  document.getElementById('pSync').checked = false;
-});
+/* The create dialogs. Each opens, waits for "save", posts, and clears its
+   fields only after the service accepted - a refused entry stays in the form
+   for the correction, not in the void. */
 
-document.getElementById('btnAddAllow').onclick = () => guard(async () => {
-  await api('/api/allowlist', { method:'POST', body: JSON.stringify({
-    provider_id: Number(document.getElementById('aProvider').value),
-    email: document.getElementById('aEmail').value.trim(),
-    is_admin: document.getElementById('aAdmin').checked,
-    note: document.getElementById('aNote').value.trim()
-  })});
-  document.getElementById('aEmail').value = '';
-  document.getElementById('aNote').value = '';
-  document.getElementById('aAdmin').checked = false;
-});
+document.getElementById('btnAddProvider').onclick = async () => {
+  updateProviderForm();
+  if(await ask(document.getElementById('providerDialog')) !== 'save') return;
+  guard(async () => {
+    const kind = document.getElementById('pKind').value;
+    const where = document.getElementById('pTenant').value.trim();
+    await api('/api/providers', { method:'POST', body: JSON.stringify({
+      name: document.getElementById('pName').value.trim(),
+      kind,
+      tenant: kind === 'microsoft' ? where : null,
+      issuer: kind === 'generic' ? where : '',
+      client_id: document.getElementById('pClientId').value.trim(),
+      client_secret: document.getElementById('pSecret').value,
+      sync_groups: document.getElementById('pSync').checked
+    })});
+    ['pName','pTenant','pClientId','pSecret'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('pSync').checked = false;
+  });
+};
 
-document.getElementById('btnAddGroup').onclick = () => guard(async () => {
-  await api('/api/groups', { method:'POST', body: JSON.stringify({
-    name: document.getElementById('newGroupName').value.trim(),
-    description: document.getElementById('newGroupDesc').value.trim()
-  })});
-  document.getElementById('newGroupName').value = '';
-  document.getElementById('newGroupDesc').value = '';
-});
+document.getElementById('btnAddAllow').onclick = async () => {
+  if(await ask(document.getElementById('allowDialog')) !== 'save') return;
+  guard(async () => {
+    await api('/api/allowlist', { method:'POST', body: JSON.stringify({
+      provider_id: Number(document.getElementById('aProvider').value),
+      email: document.getElementById('aEmail').value.trim(),
+      is_admin: document.getElementById('aAdmin').checked,
+      note: document.getElementById('aNote').value.trim()
+    })});
+    document.getElementById('aEmail').value = '';
+    document.getElementById('aNote').value = '';
+    document.getElementById('aAdmin').checked = false;
+  });
+};
 
-document.getElementById('btnAddVault').onclick = () => guard(async () => {
-  await api('/api/vaults', { method:'POST', body: JSON.stringify({
-    name: document.getElementById('newVaultName').value.trim(),
-    description: document.getElementById('newVaultDesc').value.trim()
-  })});
-  document.getElementById('newVaultName').value = '';
-  document.getElementById('newVaultDesc').value = '';
-});
+document.getElementById('btnAddGroup').onclick = async () => {
+  if(await ask(document.getElementById('groupDialog')) !== 'save') return;
+  guard(async () => {
+    await api('/api/groups', { method:'POST', body: JSON.stringify({
+      name: document.getElementById('newGroupName').value.trim(),
+      description: document.getElementById('newGroupDesc').value.trim()
+    })});
+    document.getElementById('newGroupName').value = '';
+    document.getElementById('newGroupDesc').value = '';
+  });
+};
+
+document.getElementById('btnAddVault').onclick = async () => {
+  const values = await editVault(null);
+  if(values === null) return;
+  guard(() => api('/api/vaults', { method:'POST', body: JSON.stringify(values) }));
+};
 
 document.getElementById('btnSaveSettings').onclick = () => guard(async () => {
   const payload = {};
@@ -619,7 +681,7 @@ document.getElementById('btnSaveSettings').onclick = () => guard(async () => {
 
 document.getElementById('logout').onclick = async () => {
   await api('/auth/logout', { method:'POST' });
-  location.href = '/login';
+  location.href = '/login?choose=1';
 };
 
 loadAll().catch(err => show('message', err.message || String(err)));

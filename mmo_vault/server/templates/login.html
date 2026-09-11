@@ -16,6 +16,11 @@
     Dieses Konto ist nicht für den Dienst freigeschaltet.
   </div>
   {% endif %}
+  {% if error %}
+  <div class="msg show error">
+    Die Anmeldung beim Anbieter ist nicht zustande gekommen. Bitte noch einmal.
+  </div>
+  {% endif %}
 
   <div class="stack">
     {% for provider in providers %}
@@ -31,6 +36,9 @@
   <p class="note">
     Es gibt kein Passwort für den Dienst. Wer hinein darf, steht auf einer
     Liste, die ein Administrator pflegt.
+    {% if choose and providers %}
+    Beim nächsten Besuch geht es ohne diesen Schritt direkt zum Anbieter.
+    {% endif %}
   </p>
 </div>
 {% endblock %}

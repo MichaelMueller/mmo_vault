@@ -51,6 +51,8 @@
   --surface: rgba(255, 255, 255, 0.045);
   --surface-solid: #121923;
   --surface-border: rgba(255, 255, 255, 0.09);
+  /* For things that have to be found, not just seen: buttons. */
+  --surface-border-strong: rgba(255, 255, 255, 0.16);
 
   --text-hi: #e6edf3;
   --text-mid: #9aa7b4;
@@ -62,6 +64,8 @@
   --accent-dim: rgba(245, 158, 11, 0.4);
   --danger: #e5707a;
   --danger-soft: #f0a6ac;
+  --danger-dim: rgba(229, 112, 122, 0.35);
+  --danger-glow: rgba(229, 112, 122, 0.12);
   --ok: #8fd3a4;
 
   --font-display: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -163,6 +167,10 @@ code {
 /* ---- Frame --------------------------------------------------------------- */
 
 .bar {
+  /* Stays at the top: the section links in it are the way around a long page. */
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   gap: 0.75rem 1.5rem;
@@ -171,6 +179,22 @@ code {
   padding: 0.75rem clamp(1rem, 4vw, 2.5rem);
   background: var(--bg-1);
   border-bottom: 1px solid var(--surface-border);
+}
+
+/* The section links in the bar. Hidden on a phone: there is no room next to
+   the name, and scrolling is the natural gesture there anyway. */
+.bar-nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; }
+
+.bar-nav a {
+  font-family: var(--font-display);
+  font-size: var(--step--1);
+  font-weight: 500;
+  color: var(--text-dim);
+}
+.bar-nav a:hover { color: var(--accent-soft); text-decoration: none; }
+
+@media (max-width: 720px) {
+  .bar-nav { display: none; }
 }
 
 .bar-home {
@@ -201,6 +225,49 @@ code {
 /* The first section heading already has the page padding above it; its own
    margin on top of that leaves a hole. */
 .wrap > h2.group:first-of-type { margin-top: 0; }
+
+/* A section: head, then panel. The head carries the title with a short amber
+   mark, one line on what the section holds, and - where something can be
+   created - the primary action on the right. The gap between sections is
+   what separates them; the panel's own margin would only double it. */
+.section { margin-top: 3.5rem; scroll-margin-top: calc(var(--nav-height) + 1rem); }
+.wrap > .section:first-of-type { margin-top: 0; }
+.section > .panel { margin-bottom: 0; }
+
+.section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin-bottom: 1rem;
+}
+
+.section-head > div { min-width: 0; flex: 1 1 20rem; }
+.section-head > .btn { flex-shrink: 0; }
+
+/* The mark in front of a title, on the page and in a dialog alike. */
+.section-head h2, .dialog-body h2 { display: flex; align-items: center; gap: 0.75rem; }
+
+.section-head h2::before, .dialog-body h2::before {
+  content: "";
+  flex-shrink: 0;
+  width: 3px;
+  height: 1.1em;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+.section-lead {
+  margin-top: 0.35rem;
+  font-size: var(--step--1);
+  color: var(--text-dim);
+  max-width: 46rem;
+}
+
+@media (max-width: 560px) {
+  .section-head > .btn { width: 100%; }
+}
 
 /* Wrapped onto its own line, margin-left:auto would push the name and the
    button against the right edge with a gap in front of them. */
@@ -240,21 +307,35 @@ code {
   font-weight: 500;
   font-size: var(--step--1);
   color: var(--text-hi);
-  border: 1px solid var(--surface-border);
+  /* A surface and a border one can see at rest. A button that only shows
+     itself on hover is a button nobody finds on a phone. */
+  background: var(--surface);
+  border: 1px solid var(--surface-border-strong);
   border-radius: 999px;
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
-.btn:hover { border-color: var(--accent-dim); color: var(--accent-soft); text-decoration: none; }
+.btn:hover {
+  background: var(--accent-glow);
+  border-color: var(--accent-dim);
+  color: var(--accent-soft);
+  text-decoration: none;
+}
 
-.btn-primary { background: var(--accent); color: var(--bg-0); border-color: transparent; font-weight: 700; }
+.btn-primary {
+  background: var(--accent);
+  color: var(--bg-0);
+  border-color: transparent;
+  font-weight: 700;
+  box-shadow: 0 6px 18px -8px var(--accent-dim);
+}
 .btn-primary:hover { background: var(--accent-soft); color: var(--bg-0); border-color: transparent; }
 
-.btn-danger { color: var(--danger); }
-.btn-danger:hover { border-color: var(--danger); color: var(--danger-soft); }
+.btn-danger { color: var(--danger); border-color: var(--danger-dim); }
+.btn-danger:hover { background: var(--danger-glow); border-color: var(--danger); color: var(--danger-soft); }
 
 .btn:disabled { opacity: 0.5; cursor: default; }
-.btn:disabled:hover { border-color: var(--surface-border); color: var(--text-hi); }
+.btn:disabled:hover { background: var(--surface); border-color: var(--surface-border-strong); color: var(--text-hi); }
 
 .btn-block { width: 100%; }
 
@@ -268,17 +349,25 @@ code {
   padding: 0;
   font-size: 1rem;
   line-height: 1;
-  color: var(--text-mid);
-  border: 1px solid transparent;
+  color: var(--text-hi);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
   border-radius: 50%;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.icon-btn:hover { color: var(--accent-soft); background: var(--surface); text-decoration: none; }
-.icon-btn.danger:hover { color: var(--danger); }
+.icon-btn:hover {
+  color: var(--accent-soft);
+  background: var(--accent-glow);
+  border-color: var(--accent-dim);
+  text-decoration: none;
+}
+/* Destructive ones are red at rest, not only once the pointer is on them. */
+.icon-btn.danger { color: var(--danger); }
+.icon-btn.danger:hover { color: var(--danger-soft); background: var(--danger-glow); border-color: var(--danger-dim); }
 .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.row-actions { display: flex; flex-wrap: wrap; gap: 0.15rem; justify-content: flex-end; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; justify-content: flex-end; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
 
@@ -306,8 +395,7 @@ code {
 .field input[type="text"],
 .field input[type="email"],
 .field input[type="password"],
-.field input[type="number"],
-.field select {
+.field input[type="number"] {
   width: 100%;
   min-height: var(--touch);
   padding: 0.5em 0.8em;
@@ -320,10 +408,59 @@ code {
   border-radius: var(--radius-sm);
 }
 
-.field input:focus-visible, .field select:focus-visible {
+.field input:focus-visible, select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
   border-color: transparent;
+}
+
+/* Every select on these pages, wherever it stands - in a form, in a dialog,
+   in a row of shares. The browser's own control is the one piece of chrome
+   that ignores the page's colours, so it is replaced: appearance none, the
+   field styling from above, and a chevron drawn into the background. The
+   chevron's colour is --text-mid spelled out: a data: URI cannot read a
+   custom property. */
+select {
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0.5em 2.4em 0.5em 0.8em;
+  font-size: max(16px, var(--step--1));
+  color: var(--text-hi);
+  background-color: var(--bg-0);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%239aa7b4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85em center;
+  background-size: 0.7em;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+select:hover { border-color: var(--surface-border-strong); }
+
+/* The dropped-down list. color-scheme: dark on :root already keeps it dark;
+   this lines it up with the panels and gives the group labels the look of a
+   table head. */
+option, optgroup { background: var(--surface-solid); color: var(--text-hi); }
+
+optgroup {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 0.8em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+option {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 0.35em 0.6em;
 }
 
 .field.check {
@@ -434,6 +571,9 @@ code {
   /* The actions get the full width and sit right, where the thumb is. */
   .list td.right { display: block; text-align: left; white-space: normal; }
   .list td.right::before { content: none; }
+  /* The "nothing here yet" row has no column to be labelled with. */
+  .list td.empty { display: block; }
+  .list td.empty::before { content: none; }
   .list .row-actions { justify-content: flex-start; padding-top: 0.25rem; }
 }
 
@@ -455,11 +595,16 @@ dialog {
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
 }
 
-dialog.wide { width: min(52rem, calc(100vw - 1.5rem)); }
+dialog.wide { width: min(56rem, calc(100vw - 1.5rem)); }
 dialog::backdrop { background: rgba(6, 8, 12, 0.7); }
 
 .dialog-body { padding: clamp(1.1rem, 4vw, 1.6rem); }
 .dialog-body h2 { margin-bottom: 0.35rem; }
+.dialog-body > .form { margin-top: 1.25rem; }
+
+/* A table wider than a phone - the history - scrolls inside its own box; the
+   dialog and the page behind it never do. */
+.scroll-x { overflow-x: auto; margin: 1rem 0; }
 
 .dialog-actions {
   display: flex;
@@ -484,9 +629,16 @@ dialog::backdrop { background: rgba(6, 8, 12, 0.7); }
 }
 
 .entry-name { min-width: 0; overflow-wrap: anywhere; color: var(--text-hi); }
-.entry select { min-height: 2.2rem; padding: 0.2em 0.5em; font-size: var(--step--1);
-  color: var(--text-hi); background: var(--surface-solid);
-  border: 1px solid var(--surface-border); border-radius: 8px; }
+/* The permission of an existing share: the same select, one size smaller,
+   and lifted onto the panel colour so it stands out from the entry's ground. */
+.entry select {
+  width: auto;
+  min-height: 2.4rem;
+  padding: 0.2em 2.1em 0.2em 0.6em;
+  font-size: var(--step--1);
+  background-color: var(--surface-solid);
+  border-radius: 8px;
+}
 
 .entries-empty { color: var(--text-dim); font-style: italic; padding: 0.5rem 0; }
 
@@ -494,7 +646,7 @@ dialog::backdrop { background: rgba(6, 8, 12, 0.7); }
 .entry-add { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
 
 @media (min-width: 480px) {
-  .entry-add { grid-template-columns: 1fr auto auto; align-items: center; }
+  .entry-add { grid-template-columns: 1fr auto auto; align-items: stretch; }
 }
 
 .checks { display: grid; gap: 0.15rem; max-height: 45vh; overflow-y: auto; margin: 1rem 0; }

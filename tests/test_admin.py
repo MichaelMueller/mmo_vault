@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from mmo_vault.server import db
+from mmo_vault.server import db, sessions
 from mmo_vault.server.models import Session, User, VaultAccess
 
 from .conftest import ADMIN_EMAIL, HEADERS, sign_in, user_client
@@ -213,9 +213,43 @@ def test_pages(admin, anonymous):
     assert "window.mmoVaultServer" in admin.get("/").text
     assert anonymous.get("/", follow_redirects=False).headers["location"] == "/login"
     assert anonymous.get("/admin").status_code == 401
-    page = anonymous.get("/login").text
+    page = anonymous.get("/login?choose=1").text
     assert "/auth/oidc/idp" in page
     assert "password" not in page.lower()
+
+
+def test_the_login_page_goes_straight_to_the_only_provider(anonymous):
+    """Nothing to choose, so nothing to click: whether the browser is signed
+    in is the provider's question, and it answers without a button here."""
+    straight = anonymous.get("/login", follow_redirects=False)
+    assert straight.status_code == 303
+    assert straight.headers["location"] == "/auth/oidc/idp"
+    # Three reasons to stay on the page: choosing (after signing out), being
+    # refused, and a provider that did not complete the sign-in.
+    for flag in ("choose", "denied", "error"):
+        shown = anonymous.get(f"/login?{flag}=1", follow_redirects=False)
+        assert shown.status_code == 200, flag
+        assert "/auth/oidc/idp" in shown.text
+
+
+def test_with_several_providers_the_remembered_one_wins(admin, anonymous):
+    created = admin.post("/api/providers", headers=HEADERS, json={
+        "name": "google", "kind": "google", "client_id": "c", "client_secret": "s"})
+    assert created.status_code == 201, created.text
+    # Two providers and no memory of a previous choice: the question is real.
+    assert anonymous.get("/login", follow_redirects=False).status_code == 200
+    anonymous.cookies.set(sessions.REMEMBER_COOKIE, "google")
+    remembered = anonymous.get("/login", follow_redirects=False)
+    assert remembered.headers["location"] == "/auth/oidc/google"
+    # A remembered provider that is gone or disabled counts for nothing.
+    anonymous.cookies.set(sessions.REMEMBER_COOKIE, "nonesuch")
+    assert anonymous.get("/login", follow_redirects=False).status_code == 200
+    disabled = admin.patch(f"/api/providers/{created.json()['id']}", headers=HEADERS,
+                           json={"enabled": False})
+    assert disabled.status_code == 200, disabled.text
+    anonymous.cookies.set(sessions.REMEMBER_COOKIE, "google")
+    # Back to one enabled provider - and that one is taken without asking.
+    assert anonymous.get("/login", follow_redirects=False).headers["location"] == "/auth/oidc/idp"
 
 
 # ------------------------------------------------------------------- design
@@ -231,7 +265,7 @@ def test_the_pages_bring_their_own_stylesheet_and_fonts(anonymous):
 def test_no_inline_style_or_script_on_the_service_pages(admin, anonymous):
     """The policy forbids both, so an inline attribute would silently do
     nothing - the kind of bug that only shows up as a crooked layout."""
-    for page in (anonymous.get("/login"), admin.get("/admin")):
+    for page in (anonymous.get("/login?choose=1"), admin.get("/admin")):
         policy = page.headers.get("content-security-policy", "")
         assert "frame-ancestors 'none'" in policy
         assert 'style="' not in page.text
@@ -247,6 +281,9 @@ def test_the_administration_asks_with_dialogs_not_with_prompt(admin):
     page = admin.get("/admin").text
     script = admin.get("/static/admin.js").text
     assert "<dialog" in page
+    # The forms that create things are dialogs as well, not tables' tails.
+    for dialog in ("providerDialog", "allowDialog", "groupDialog", "vaultDialog"):
+        assert f'<dialog id="{dialog}"' in page, dialog
     # The word survives in a comment explaining why it is gone; the call does not.
     assert "prompt('" not in script and 'prompt("' not in script
     # Deletions stay a plain yes/no question; that one works everywhere.

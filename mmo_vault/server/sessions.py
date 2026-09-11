@@ -21,6 +21,13 @@ from .security import new_session_id
 
 COOKIE_NAME = "mmo_vault_session"
 
+# Which provider signed this browser in last time. Not a credential - it holds
+# a provider *name*, nothing that opens anything - and that is why it may live
+# far longer than a session: the login page uses it to send the browser
+# straight back to that provider instead of asking for a click first.
+REMEMBER_COOKIE = "mmo_vault_provider"
+REMEMBER_DAYS = 365
+
 # How stale `last_seen_at` may become before a request refreshes it.
 #
 # It used to be written on every authenticated request, which made a write
@@ -62,6 +69,23 @@ def attach_cookie(response: Response, config: Config, session: Session) -> None:
 
 def clear_cookie(response: Response) -> None:
     response.delete_cookie(COOKIE_NAME, path="/")
+
+
+def remember_provider(response: Response, config: Config, provider_name: str) -> None:
+    """Remembers which provider to go to next time - see REMEMBER_COOKIE.
+
+    Deliberately left alone by clear_cookie(): signing out ends the session,
+    not the preference. The next visit should go straight through again.
+    """
+    response.set_cookie(
+        REMEMBER_COOKIE,
+        provider_name,
+        httponly=True,
+        secure=config.origin.startswith("https://"),
+        samesite="lax",
+        max_age=REMEMBER_DAYS * 24 * 3600,
+        path="/",
+    )
 
 
 def lookup(db: DbSession, config: Config, session_id: str | None) -> Session | None:

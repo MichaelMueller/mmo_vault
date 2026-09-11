@@ -121,7 +121,7 @@ def test_the_service_sets_the_headers_a_meta_tag_cannot(admin, anonymous):
     """frame-ancestors is the reason: inside a <meta> tag the browser ignores
     it, so only the service can enforce it - and without it the delivered
     application could be framed."""
-    for response in (admin.get("/"), admin.get("/admin"), anonymous.get("/login")):
+    for response in (admin.get("/"), admin.get("/admin"), anonymous.get("/login?choose=1")):
         assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
         assert response.headers["x-frame-options"] == "DENY"
         assert response.headers["x-content-type-options"] == "nosniff"

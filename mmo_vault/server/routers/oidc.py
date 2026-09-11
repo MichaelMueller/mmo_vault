@@ -84,17 +84,20 @@ async def callback(
     try:
         token = await client.authorize_access_token(request)
     except OAuthError as err:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(err)) from err
+        # The provider did not complete the sign-in: cancelled, state mismatch,
+        # misconfiguration. Back to the page, which says so and - because of
+        # ?error - does not immediately send the browser off to try again.
+        _audit(db, "login_failed", provider.name, str(err)[:255])
+        return RedirectResponse(url="/login?error=1", status_code=status.HTTP_303_SEE_OTHER)
 
     claims = token.get("userinfo") or {}
     user = admit(db, provider, claims)
     if user is None:
         # One message for every reason: not on the list, address unverified,
-        # account disabled. Which one is none of the caller's business.
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="this account is not enabled for the service",
-        )
+        # account disabled. Which one is none of the caller's business - and it
+        # is a page, not a JSON body: the browser was sent here by a redirect,
+        # nobody is reading responses.
+        return RedirectResponse(url="/login?denied=1", status_code=status.HTTP_303_SEE_OTHER)
 
     if sync.supports(provider):
         await sync_groups_on_login(db, provider, user, token.get("access_token") or "")
@@ -103,6 +106,7 @@ async def callback(
     session = sessions.create(db, config, user, request=request)
     response = RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
     sessions.attach_cookie(response, config, session)
+    sessions.remember_provider(response, config, provider.name)
     return response
 
 

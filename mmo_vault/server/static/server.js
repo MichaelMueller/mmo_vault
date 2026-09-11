@@ -196,7 +196,7 @@
     async logout(){
       try{ await json('/auth/logout', { method: 'POST' }); }
       catch(err){ /* the session may already be gone */ }
-      location.href = '/login';
+      location.href = '/login?choose=1';
     }
   };
 })();

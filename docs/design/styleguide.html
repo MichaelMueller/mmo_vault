@@ -63,7 +63,7 @@ footer { border-top: 1px solid var(--surface-border); padding-top: 1.5rem; }
 <header class="bar">
   <span class="bar-home">MMO Design</span>
   <span class="muted">Musterseite</span>
-  <span class="bar-user">Stand 2.2.1 · dunkel, einspaltig, ohne Abhängigkeit</span>
+  <span class="bar-user">Stand 2.3.0 · dunkel, einspaltig, ohne Abhängigkeit</span>
 </header>
 
 <div class="wrap">
@@ -79,11 +79,13 @@ footer { border-top: 1px solid var(--surface-border); padding-top: 1.5rem; }
   </div>
 
   <!-- ---------------------------------------------------------- die Regeln -->
-  <section>
+  <section class="section">
     <div class="section-head">
-      <span class="group">Die Regeln, die man nicht sieht</span>
-      <p class="note">Drei Entscheidungen, die man dem Ergebnis nicht ansieht, aber merkt,
-        sobald sie fehlen.</p>
+      <div>
+        <h2>Die Regeln, die man nicht sieht</h2>
+        <p class="section-lead">Drei Entscheidungen, die man dem Ergebnis nicht ansieht, aber merkt,
+          sobald sie fehlen.</p>
+      </div>
     </div>
     <div class="panel">
       <div class="rules">
@@ -112,13 +114,15 @@ footer { border-top: 1px solid var(--surface-border); padding-top: 1.5rem; }
   </section>
 
   <!-- ------------------------------------------------------------- Tokens -->
-  <section>
+  <section class="section">
     <div class="section-head">
-      <span class="group">Tokens</span>
-      <p class="note">Der einzige Ort, an dem Farben stehen. Palette wechseln heißt: hier
-        ändern, sonst nirgends. Eine hart kodierte Farbe im Rest des Stylesheets ist ein
-        Fehler — im Vault haben sieben davon einen Palettenwechsel überlebt und mussten
-        einzeln nachgejagt werden.</p>
+      <div>
+        <h2>Tokens</h2>
+        <p class="section-lead">Der einzige Ort, an dem Farben stehen. Palette wechseln heißt: hier
+          ändern, sonst nirgends. Eine hart kodierte Farbe im Rest des Stylesheets ist ein
+          Fehler — im Vault haben sieben davon einen Palettenwechsel überlebt und mussten
+          einzeln nachgejagt werden.</p>
+      </div>
     </div>
     <div class="panel">
       <dl class="swatches">
@@ -150,12 +154,14 @@ footer { border-top: 1px solid var(--surface-border); padding-top: 1.5rem; }
   </section>
 
   <!-- --------------------------------------------------------- Typografie -->
-  <section>
+  <section class="section">
     <div class="section-head">
-      <span class="group">Typografie</span>
-      <p class="note">Space Grotesk für Überschriften, Knöpfe und Beschriftungen; Inter für
-        Fließtext. Die Skala steht als <code>clamp()</code> — sie skaliert von sich aus,
-        ohne eine einzige Media Query.</p>
+      <div>
+        <h2>Typografie</h2>
+        <p class="section-lead">Space Grotesk für Überschriften, Knöpfe und Beschriftungen; Inter für
+          Fließtext. Die Skala steht als <code>clamp()</code> — sie skaliert von sich aus,
+          ohne eine einzige Media Query.</p>
+      </div>
     </div>
     <div class="panel">
       <div class="scale">
@@ -177,12 +183,46 @@ footer { border-top: 1px solid var(--surface-border); padding-top: 1.5rem; }
     </div>
   </section>
 
-  <!-- ------------------------------------------------------------- Knöpfe -->
-  <section>
+  <!-- -------------------------------------------------------- Abschnitte -->
+  <section class="section">
     <div class="section-head">
-      <span class="group">Knöpfe</span>
+      <div>
+        <h2>Abschnitte</h2>
+        <p class="section-lead">Kopf, dann Panel. Der Kopf trägt Titel mit Amber-Marke, eine
+          Zeile dazu, was drin ist, und rechts die eine Hauptaktion. Getrennt werden
+          Abschnitte durch Abstand, nicht durch Linien.</p>
+      </div>
+      <button class="btn btn-primary">Anlegen</button>
     </div>
     <div class="panel">
+<pre>&lt;section class="<b>section</b>" id="vaults"&gt;
+  &lt;div class="<b>section-head</b>"&gt;
+    &lt;div&gt;
+      &lt;h2&gt;Vaults&lt;/h2&gt;
+      &lt;p class="<b>section-lead</b>"&gt;Eine Zeile dazu, was der Abschnitt enthält.&lt;/p&gt;
+    &lt;/div&gt;
+    &lt;button class="btn btn-primary"&gt;Vault anlegen&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;div class="panel"&gt;…&lt;/div&gt;
+&lt;/section&gt;</pre>
+      <p class="note">Dazu passt <code>.bar-nav</code> in der Leiste: ein Link je Abschnitt,
+        die Leiste bleibt oben stehen (<code>position: sticky</code>), und
+        <code>scroll-margin-top</code> am Abschnitt sorgt dafür, dass der Sprung nicht
+        unter der Leiste landet. Unter 720 px verschwindet die Navigation.</p>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------- Knöpfe -->
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>Knöpfe</h2>
+      </div>
+    </div>
+    <div class="panel">
+      <p class="note">Jeder Knopf hat Fläche und Rahmen schon im Ruhezustand — ein
+        Knopf, der sich erst beim Überfahren zeigt, wird auf dem Telefon nie gefunden.
+        Die Hauptaktion steht einmal je Abschnitt, rechts im Abschnittskopf.</p>
       <div class="actions">
         <button class="btn btn-primary">Hauptaktion</button>
         <button class="btn">Normal</button>
@@ -229,12 +269,14 @@ bliebe bunt. Das angehängte ︎ erzwingt die Textform.</i></pre>
   </section>
 
   <!-- ---------------------------------------------------------- Formulare -->
-  <section>
+  <section class="section">
     <div class="section-head">
-      <span class="group">Formulare</span>
-      <p class="note">Die Beschriftung steht <strong>über</strong> dem Feld und bleibt dort.
-        Ein Platzhalter ist keine Beschriftung: er verschwindet beim Tippen, und ein
-        schwebendes Label schrumpft dabei auf 11 px — genau dann, wenn man es braucht.</p>
+      <div>
+        <h2>Formulare</h2>
+        <p class="section-lead">Die Beschriftung steht <strong>über</strong> dem Feld und bleibt dort.
+          Ein Platzhalter ist keine Beschriftung: er verschwindet beim Tippen, und ein
+          schwebendes Label schrumpft dabei auf 11 px — genau dann, wenn man es braucht.</p>
+      </div>
     </div>
     <div class="panel">
       <form class="form" onsubmit="return false">
@@ -260,15 +302,35 @@ bliebe bunt. Das angehängte ︎ erzwingt die Textform.</i></pre>
 &lt;/form&gt;
 
 <i>einspaltig, ab 720 px zweispaltig; .wide überspannt beide</i></pre>
+
+      <p class="note">Wahlfelder sind überall gleich gestaltet — <code>select</code>
+        ohne Klasse genügt, auch außerhalb eines <code>.field</code>. Das Chevron ist
+        gezeichnet, nicht das des Browsers; <code>optgroup</code> bekommt den Ton eines
+        Tabellenkopfs.</p>
+      <div class="form">
+        <label class="field"><span>Recht</span>
+          <select>
+            <optgroup label="Konten"><option>mueller</option><option>anna</option></optgroup>
+            <optgroup label="Gruppen"><option>#team</option></optgroup>
+          </select></label>
+        <label class="field"><span>Art</span>
+          <select><option>Microsoft 365</option><option>Google</option><option>Generisch</option></select></label>
+      </div>
+<pre>&lt;label class="<b>field</b>"&gt;&lt;span&gt;Recht&lt;/span&gt;
+  &lt;select&gt;
+    &lt;optgroup label="Konten"&gt;…&lt;/optgroup&gt;
+  &lt;/select&gt;&lt;/label&gt;</pre>
     </div>
   </section>
 
   <!-- ---------------------------------------------------------- Meldungen -->
-  <section>
+  <section class="section">
     <div class="section-head">
-      <span class="group">Meldungen</span>
-      <p class="note">Auf dem Telefon rutscht die Meldung an den unteren Rand — dorthin, wo
-        das Auge ist, nicht an den Kopf einer Seite, an dem man längst vorbeigescrollt ist.</p>
+      <div>
+        <h2>Meldungen</h2>
+        <p class="section-lead">Auf dem Telefon rutscht die Meldung an den unteren Rand — dorthin, wo
+          das Auge ist, nicht an den Kopf einer Seite, an dem man längst vorbeigescrollt ist.</p>
+      </div>
     </div>
     <div class="panel">
       <div class="msg-stack">
@@ -283,11 +345,13 @@ bliebe bunt. Das angehängte ︎ erzwingt die Textform.</i></pre>
   </section>
 
   <!-- ----------------------------------------------------------- Tabellen -->
-  <section>
+  <section class="section">
     <div class="section-head">
-      <span class="group">Tabellen</span>
-      <p class="note">Fenster schmaler als 720 px ziehen — dann wird jede Zeile zu einer
-        Karte. Kein zweites Markup: für Tastatur und Vorleser bleibt es eine Tabelle.</p>
+      <div>
+        <h2>Tabellen</h2>
+        <p class="section-lead">Fenster schmaler als 720 px ziehen — dann wird jede Zeile zu einer
+          Karte. Kein zweites Markup: für Tastatur und Vorleser bleibt es eine Tabelle.</p>
+      </div>
     </div>
     <div class="panel">
       <div class="table-wrap">
@@ -331,13 +395,15 @@ ohne Bezeichnung da.</i></pre>
   </section>
 
   <!-- ------------------------------------------------------------ Dialoge -->
-  <section>
+  <section class="section">
     <div class="section-head">
-      <span class="group">Dialoge</span>
-      <p class="note">Das native <code>&lt;dialog&gt;</code>. <code>showModal()</code> bringt
-        Fokusfalle, Escape und <code>::backdrop</code> mit; ein Formular mit
-        <code>method="dialog"</code> schließt von selbst und verrät über
-        <code>returnValue</code>, welcher Knopf es war.</p>
+      <div>
+        <h2>Dialoge</h2>
+        <p class="section-lead">Das native <code>&lt;dialog&gt;</code>. <code>showModal()</code> bringt
+          Fokusfalle, Escape und <code>::backdrop</code> mit; ein Formular mit
+          <code>method="dialog"</code> schließt von selbst und verrät über
+          <code>returnValue</code>, welcher Knopf es war.</p>
+      </div>
     </div>
     <div class="panel">
       <div class="actions">
@@ -360,9 +426,11 @@ if(await ask(document.getElementById('pick')) === 'save'){ … }</pre>
   </section>
 
   <!-- ----------------------------------------------------------- Einbinden -->
-  <section>
+  <section class="section">
     <div class="section-head">
-      <span class="group">Einbinden</span>
+      <div>
+        <h2>Einbinden</h2>
+      </div>
     </div>
     <div class="panel">
       <div class="files">

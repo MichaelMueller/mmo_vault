@@ -79,7 +79,7 @@ class VaultCreate(BaseModel):
 
 
 class VaultUpdate(BaseModel):
-    name: str | None = Field(default=None, max_length=128)
+    name: str | None = Field(default=None, min_length=1, max_length=128)
     description: str | None = Field(default=None, max_length=255)
 
 
@@ -179,9 +179,19 @@ def update_vault(
 ) -> dict:
     vault = _get_vault(db, vault_id)
     if payload.name is not None:
-        vault.name = payload.name
+        name = payload.name.strip()
+        if not name:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="name must not be empty")
+        if name != vault.name:
+            # The old name goes into the log: a vault is referred to by its name
+            # wherever people talk about it, and "where did Team-Vault go"
+            # deserves an answer.
+            _audit(db, admin, "vault_renamed", name, f"was {vault.name}")
+            vault.name = name
     if payload.description is not None:
-        vault.description = payload.description
+        vault.description = payload.description.strip()
+        if payload.name is None:
+            _audit(db, admin, "vault_changed", vault.name, "description")
     return _vault_json(db, vault, vaults.effective_permission(db, admin, vault_id), admin)
 
 

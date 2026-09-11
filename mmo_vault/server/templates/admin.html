@@ -5,6 +5,17 @@
 <header class="bar">
   <a class="bar-home" href="/">MMO Vault</a>
   <span class="muted">Verwaltung</span>
+  <!-- One line, six anchors. The bar is sticky, so the way to any section is
+       one click from anywhere on the page. Hidden on a phone, where the bar
+       has no room for it and scrolling is the natural gesture anyway. -->
+  <nav class="bar-nav" aria-label="Abschnitte">
+    <a href="#providers-section">Anbieter</a>
+    <a href="#allowlist-section">Whitelist</a>
+    <a href="#users-section">Konten</a>
+    <a href="#groups-section">Gruppen</a>
+    <a href="#vaults-section">Vaults</a>
+    <a href="#settings-section">Einstellungen</a>
+  </nav>
   <span class="bar-user">
     {{ user.name }}
     <button class="btn" id="logout" type="button">Abmelden</button>
@@ -15,157 +26,236 @@
 {% block content %}
 <div id="message" class="msg"></div>
 
+<!-- Every section follows the same shape: a head with the title, one line
+     saying what the table holds and - where something can be created - the
+     primary action on the right; then the panel with the table. The forms
+     for creating things live in dialogs at the bottom of the page. -->
+
 <!-- ---------------------------------------------------------- providers -->
-<h2 class="group">Identitätsanbieter</h2>
-<div class="panel">
-  <table class="list" id="providers">
-    <thead><tr>
-      <th>Name</th><th>Art</th><th>Tenant / Issuer</th>
-      <th>Liste</th><th>Konten</th><th>Sync</th><th class="right">Aktionen</th>
-    </tr></thead>
-    <tbody></tbody>
-  </table>
-
-  <form class="form" id="providerForm">
-    <label class="field"><span>Name</span>
-      <input type="text" id="pName" placeholder="m365" autocomplete="off"></label>
-    <label class="field"><span>Art</span>
-      <select id="pKind">
-        <option value="microsoft">Microsoft 365</option>
-        <option value="google">Google</option>
-        <option value="generic">Generisch (OIDC)</option>
-      </select></label>
-    <label class="field wide"><span id="pWhereLabel">Tenant</span>
-      <input type="text" id="pTenant" autocomplete="off"></label>
-    <label class="field"><span>Client-ID</span>
-      <input type="text" id="pClientId" autocomplete="off"></label>
-    <label class="field"><span>Client-Secret</span>
-      <input type="password" id="pSecret" autocomplete="new-password"></label>
-    <label class="field check wide">
-      <input type="checkbox" id="pSync"><span>Gruppen des Anbieters spiegeln</span></label>
-    <div class="actions wide">
-      <button class="btn btn-primary" id="btnAddProvider" type="button">Anlegen</button>
+<section class="section" id="providers-section">
+  <div class="section-head">
+    <div>
+      <h2>Identitätsanbieter</h2>
+      <p class="section-lead">Wer die Anmeldung übernimmt. Die Umleitung je
+        Anbieter steht in der Tabelle und muss dort eingetragen sein.</p>
     </div>
-  </form>
-
-  <p class="note">Das Secret wird nur geschrieben, nie wieder ausgegeben. Die
-    Umleitung je Anbieter steht in der Tabelle — sie muss beim Anbieter
-    eingetragen sein.</p>
-</div>
+    <button class="btn btn-primary" id="btnAddProvider" type="button">Anbieter anlegen</button>
+  </div>
+  <div class="panel">
+    <table class="list" id="providers">
+      <thead><tr>
+        <th>Name</th><th>Art</th><th>Tenant / Issuer</th>
+        <th>Liste</th><th>Konten</th><th>Sync</th><th class="right">Aktionen</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
 
 <!-- ---------------------------------------------------------- allowlist -->
-<h2 class="group">Whitelist</h2>
-<div class="panel">
-  <table class="list" id="allowlist">
-    <thead><tr>
-      <th>Adresse</th><th>Anbieter</th><th>Rolle</th><th>Konto</th>
-      <th>Notiz</th><th class="right">Aktionen</th>
-    </tr></thead>
-    <tbody></tbody>
-  </table>
-
-  <form class="form" id="allowForm">
-    <label class="field"><span>E-Mail-Adresse</span>
-      <input type="email" id="aEmail" autocomplete="off"></label>
-    <label class="field"><span>Anbieter</span>
-      <select id="aProvider"></select></label>
-    <label class="field"><span>Notiz</span>
-      <input type="text" id="aNote" autocomplete="off"></label>
-    <label class="field check">
-      <input type="checkbox" id="aAdmin"><span>Administrator</span></label>
-    <div class="actions wide">
-      <button class="btn btn-primary" id="btnAddAllow" type="button">Eintragen</button>
+<section class="section" id="allowlist-section">
+  <div class="section-head">
+    <div>
+      <h2>Whitelist</h2>
+      <p class="section-lead">Wer hier steht, darf sich anmelden; das Konto
+        entsteht beim ersten Login. Die Rolle wird bei jeder Anmeldung von hier
+        übernommen.</p>
     </div>
-  </form>
-
-  <p class="note">Wer hier steht, darf sich anmelden; das Konto entsteht beim
-    ersten Login. Die Rolle wird bei jeder Anmeldung von hier übernommen.</p>
-</div>
+    <button class="btn btn-primary" id="btnAddAllow" type="button">Adresse eintragen</button>
+  </div>
+  <div class="panel">
+    <table class="list" id="allowlist">
+      <thead><tr>
+        <th>Adresse</th><th>Anbieter</th><th>Rolle</th><th>Konto</th>
+        <th>Notiz</th><th class="right">Aktionen</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
 
 <!-- ------------------------------------------------------------ accounts -->
-<h2 class="group">Konten</h2>
-<div class="panel">
-  <table class="list" id="users">
-    <thead><tr>
-      <th>Name</th><th>Adresse</th><th>Anbieter</th><th>Gruppen</th>
-      <th>Status</th><th>Letzte Anmeldung</th><th class="right">Aktionen</th>
-    </tr></thead>
-    <tbody></tbody>
-  </table>
-  <p class="note">Konten werden nicht hier angelegt, sondern über die Whitelist.</p>
-</div>
+<section class="section" id="users-section">
+  <div class="section-head">
+    <div>
+      <h2>Konten</h2>
+      <p class="section-lead">Entstehen nicht hier, sondern über die Whitelist
+        beim ersten Login. Hier werden sie Gruppen zugeordnet, gesperrt oder
+        gelöscht.</p>
+    </div>
+  </div>
+  <div class="panel">
+    <table class="list" id="users">
+      <thead><tr>
+        <th>Name</th><th>Adresse</th><th>Anbieter</th><th>Gruppen</th>
+        <th>Status</th><th>Letzte Anmeldung</th><th class="right">Aktionen</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
 
 <!-- -------------------------------------------------------------- groups -->
-<h2 class="group">Gruppen</h2>
-<div class="panel">
-  <table class="list" id="groups">
-    <thead><tr>
-      <th>Gruppe</th><th>Herkunft</th><th>Mitglieder</th>
-      <th>Letzter Sync</th><th class="right">Aktionen</th>
-    </tr></thead>
-    <tbody></tbody>
-  </table>
-
-  <form class="form" id="groupForm">
-    <label class="field"><span>Name</span>
-      <input type="text" id="newGroupName" autocomplete="off"></label>
-    <label class="field"><span>Beschreibung</span>
-      <input type="text" id="newGroupDesc" autocomplete="off"></label>
-    <div class="actions wide">
-      <button class="btn btn-primary" id="btnAddGroup" type="button">Anlegen</button>
+<section class="section" id="groups-section">
+  <div class="section-head">
+    <div>
+      <h2>Gruppen</h2>
+      <p class="section-lead">Lokale Gruppen pflegst du hier. Anbieter-Gruppen
+        entstehen beim Login eines Mitglieds und spiegeln, was der Anbieter
+        zuletzt gesagt hat.</p>
     </div>
-  </form>
-
-  <p class="note">Lokale Gruppen pflegst du hier. Anbieter-Gruppen entstehen beim
-    Login eines Mitglieds und spiegeln, was der Anbieter zuletzt gesagt hat.</p>
-</div>
+    <button class="btn btn-primary" id="btnAddGroup" type="button">Gruppe anlegen</button>
+  </div>
+  <div class="panel">
+    <table class="list" id="groups">
+      <thead><tr>
+        <th>Gruppe</th><th>Herkunft</th><th>Mitglieder</th>
+        <th>Letzter Sync</th><th class="right">Aktionen</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
 
 <!-- -------------------------------------------------------------- vaults -->
-<h2 class="group">Vaults</h2>
-<div class="panel">
-  <table class="list" id="vaults">
-    <thead><tr>
-      <th>Vault</th><th>Freigaben</th><th>Zustand</th><th>Größe</th>
-      <th>Historie</th><th class="right">Aktionen</th>
-    </tr></thead>
-    <tbody></tbody>
-  </table>
-
-  <form class="form" id="vaultForm">
-    <label class="field"><span>Name</span>
-      <input type="text" id="newVaultName" autocomplete="off"></label>
-    <label class="field"><span>Beschreibung</span>
-      <input type="text" id="newVaultDesc" autocomplete="off"></label>
-    <div class="actions wide">
-      <button class="btn btn-primary" id="btnAddVault" type="button">Anlegen</button>
+<section class="section" id="vaults-section">
+  <div class="section-head">
+    <div>
+      <h2>Vaults</h2>
+      <p class="section-lead">Verschlüsselte Ablagen. Der Server verwaltet
+        Freigaben und Historie; lesen kann er keine davon.</p>
     </div>
-  </form>
+    <button class="btn btn-primary" id="btnAddVault" type="button">Vault anlegen</button>
+  </div>
+  <div class="panel">
+    <table class="list" id="vaults">
+      <thead><tr>
+        <th>Vault</th><th>Freigaben</th><th>Zustand</th><th>Größe</th>
+        <th>Historie</th><th class="right">Aktionen</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
 
-  <p class="note">Ein neuer Vault ist eine leere Hülle. Angelegt wird er im
-    Browser des ersten Benutzers, der ein Master-Passwort vergibt — der Server
-    sieht es nie. Eine vorhandene Vault-Datei lässt sich über ⇧ hochladen; der
-    Server prüft nur, dass es eine ist, und kann sie so wenig lesen wie jede
-    andere.</p>
-
-  <!-- Belongs to the vault table but stands outside it: every row shares
-       this one file picker instead of bringing its own. -->
-  <input type="file" id="uploadInput" accept=".ndjson,.json,text/plain" hidden>
-</div>
+    <!-- Belongs to the vault table but stands outside it: every row shares
+         this one file picker instead of bringing its own. -->
+    <input type="file" id="uploadInput" accept=".ndjson,.json,text/plain" hidden>
+  </div>
+</section>
 
 <!-- ------------------------------------------------------------ settings -->
-<h2 class="group">Einstellungen</h2>
-<div class="panel">
-  <form class="form" id="settingsForm"></form>
-  <div class="actions">
-    <button class="btn btn-primary" id="btnSaveSettings" type="button">Speichern</button>
+<section class="section" id="settings-section">
+  <div class="section-head">
+    <div>
+      <h2>Einstellungen</h2>
+      <p class="section-lead">Änderungen wirken sofort, ohne Neustart. Host,
+        Port und Worker erst beim nächsten Start.</p>
+    </div>
   </div>
-  <p class="note">Änderungen wirken sofort, ohne Neustart. Host, Port und Worker
-    erst beim nächsten Start.</p>
-</div>
+  <div class="panel">
+    <form class="form" id="settingsForm"></form>
+    <div class="actions">
+      <button class="btn btn-primary" id="btnSaveSettings" type="button">Speichern</button>
+    </div>
+  </div>
+</section>
 {% endblock %}
 
 {% block scripts %}
 <!-- ============================ DIALOGS ============================ -->
+
+<!-- Creating things. Each of these used to be a form glued under its table;
+     as dialogs they ask their question when it is asked, and the sections
+     are left with what they are about. -->
+
+<dialog id="providerDialog">
+  <form method="dialog" class="dialog-body">
+    <h2>Anbieter anlegen</h2>
+    <p class="note">Das Secret wird nur geschrieben, nie wieder ausgegeben.
+      Die Umleitung erscheint danach in der Tabelle — sie muss beim Anbieter
+      eingetragen sein.</p>
+    <div class="form">
+      <label class="field"><span>Name</span>
+        <input type="text" id="pName" placeholder="m365" autocomplete="off"></label>
+      <label class="field"><span>Art</span>
+        <select id="pKind">
+          <option value="microsoft">Microsoft 365</option>
+          <option value="google">Google</option>
+          <option value="generic">Generisch (OIDC)</option>
+        </select></label>
+      <label class="field wide"><span id="pWhereLabel">Tenant</span>
+        <input type="text" id="pTenant" autocomplete="off"></label>
+      <label class="field"><span>Client-ID</span>
+        <input type="text" id="pClientId" autocomplete="off"></label>
+      <label class="field"><span>Client-Secret</span>
+        <input type="password" id="pSecret" autocomplete="new-password"></label>
+      <label class="field check wide">
+        <input type="checkbox" id="pSync"><span>Gruppen des Anbieters spiegeln</span></label>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn" value="cancel">Abbrechen</button>
+      <button class="btn btn-primary" value="save">Anlegen</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="allowDialog">
+  <form method="dialog" class="dialog-body">
+    <h2>Adresse eintragen</h2>
+    <p class="note">Das Konto entsteht beim ersten Login dieser Adresse. Die
+      Rolle wird bei jeder Anmeldung von hier übernommen.</p>
+    <div class="form">
+      <label class="field"><span>E-Mail-Adresse</span>
+        <input type="email" id="aEmail" autocomplete="off"></label>
+      <label class="field"><span>Anbieter</span>
+        <select id="aProvider"></select></label>
+      <label class="field wide"><span>Notiz</span>
+        <input type="text" id="aNote" autocomplete="off"></label>
+      <label class="field check wide">
+        <input type="checkbox" id="aAdmin"><span>Administrator</span></label>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn" value="cancel">Abbrechen</button>
+      <button class="btn btn-primary" value="save">Eintragen</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="groupDialog">
+  <form method="dialog" class="dialog-body">
+    <h2>Gruppe anlegen</h2>
+    <p class="note">Eine lokale Gruppe. Mitglieder wählst du danach in der
+      Tabelle; Freigaben adressieren die Gruppe über ihren Namen.</p>
+    <div class="form">
+      <label class="field wide"><span>Name</span>
+        <input type="text" id="newGroupName" autocomplete="off"></label>
+      <label class="field wide"><span>Beschreibung</span>
+        <input type="text" id="newGroupDesc" autocomplete="off"></label>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn" value="cancel">Abbrechen</button>
+      <button class="btn btn-primary" value="save">Anlegen</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- One dialog for creating and for renaming: the same two fields, and the
+     title and button say which of the two is happening. -->
+<dialog id="vaultDialog">
+  <form method="dialog" class="dialog-body">
+    <h2 id="vaultTitle">Vault anlegen</h2>
+    <p class="note" id="vaultHint"></p>
+    <div class="form">
+      <label class="field wide"><span>Name</span>
+        <input type="text" id="vName" autocomplete="off" required></label>
+      <label class="field wide"><span>Beschreibung</span>
+        <input type="text" id="vDesc" autocomplete="off"></label>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn" value="cancel" formnovalidate>Abbrechen</button>
+      <button class="btn btn-primary" value="save" id="vaultSubmit">Anlegen</button>
+    </div>
+  </form>
+</dialog>
 
 <!-- Shares. The list of accounts and groups comes from the service, so nobody
      has to know how an account is spelled. -->
@@ -206,13 +296,15 @@
   <form method="dialog" class="dialog-body">
     <h2 id="historyTitle"></h2>
     <p class="note" id="historySummary"></p>
-    <table class="list" id="history">
-      <thead><tr>
-        <th>Nr.</th><th>Zeitpunkt</th><th>Wer</th><th>Größe</th>
-        <th>Vermerk</th><th class="right">Aktionen</th>
-      </tr></thead>
-      <tbody></tbody>
-    </table>
+    <div class="scroll-x">
+      <table class="list" id="history">
+        <thead><tr>
+          <th>Nr.</th><th>Zeitpunkt</th><th>Wer</th><th>Größe</th>
+          <th>Vermerk</th><th class="right">Aktionen</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
     <p class="note">Wiederherstellen schreibt eine <em>neue</em> Generation,
       statt zurückzuspulen — der Verlauf bleibt lückenlos und der Schritt
       umkehrbar.</p>

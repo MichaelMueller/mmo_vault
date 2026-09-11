@@ -18,7 +18,13 @@ async function api(path, options){
   let body = null;
   try{ body = await response.json(); }catch(err){ /* 204 and friends */ }
   if(!response.ok){
-    const err = new Error((body && body.detail) || ('HTTP ' + response.status));
+    // A validation error arrives as a list of {loc, msg}; joined into one
+    // line it reads as a sentence instead of "[object Object]".
+    let detail = body && body.detail;
+    if(Array.isArray(detail)){
+      detail = detail.map(d => (d.loc ? d.loc[d.loc.length - 1] + ': ' : '') + d.msg).join('; ');
+    }
+    const err = new Error(detail || ('HTTP ' + response.status));
     err.status = response.status;
     throw err;
   }

@@ -15,6 +15,7 @@ A lock that expired unnoticed therefore cannot cause damage.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import datetime as dt
 import secrets
 import uuid
@@ -30,6 +31,7 @@ from fastapi import (
 )
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
 from .. import deps, history, hooks, storage, vaults
@@ -46,6 +48,18 @@ LOCK_HEADER = "x-vault-lock"
 # could interleave between them, and one write would vanish without a trace.
 # One worker process is the deployment this is built for; the mutex covers it.
 _write_mutex = asyncio.Lock()
+
+
+@contextlib.asynccontextmanager
+async def _write_section():
+    """Within the process first (cheap, no thread), then across processes."""
+    async with _write_mutex:
+        process_lock = storage.ProcessLock()
+        await asyncio.to_thread(process_lock.acquire)
+        try:
+            yield
+        finally:
+            process_lock.release()
 
 
 async def _read_body_limited(request: Request, max_bytes: int) -> bytes:
@@ -94,6 +108,40 @@ class AccessUpdate(BaseModel):
 
 
 # -------------------------------------------------------------------- helpers
+
+
+def _commit_or_undo(db: DbSession, vault_id: str, previous: str | None, generation_seq: int | None) -> None:
+    """Commits the database half of a write - or, if that fails, takes the
+    file half back.
+
+    The file has to be written first (the ETag is computed from it, under the
+    mutex). Without this, a failed commit left the new file in place while the
+    rows rolled back: the writer's next save then met its own write as
+    "changed elsewhere", and the generation file was an orphan.
+    """
+    try:
+        db.commit()
+    except BaseException:
+        _undo_write(db, vault_id, previous, generation_seq)
+        raise
+
+
+def _undo_write(db: DbSession, vault_id: str, previous: str | None, generation_seq: int | None) -> None:
+    db.rollback()
+    if previous is None:
+        storage.remove_current(vault_id)
+    else:
+        storage.write(vault_id, previous)
+    if generation_seq is not None:
+        storage.delete_generation(vault_id, generation_seq)
+
+
+def _subject_label(subject_type: str, subject) -> str:
+    if subject is None:
+        return "?"
+    if subject_type == "user":
+        return f"{subject.name} <{subject.email}>" if subject.email else subject.name
+    return subject.name
 
 
 def _audit(db: DbSession, user: User, action: str, target: str, detail: str = "") -> None:
@@ -210,8 +258,9 @@ def delete_vault(
     db.query(VaultLock).filter(VaultLock.vault_id == vault_id).delete()
     db.query(Generation).filter(Generation.vault_id == vault_id).delete()
     db.delete(vault)
-    # The file goes with it, including everything kept beside it.
-    storage.delete(vault_id)
+    # The file goes with it, including everything kept beside it - but only
+    # once the rows are gone for good.
+    history.after_commit(db, lambda: storage.delete(vault_id))
     _audit(db, admin, "vault_deleted", name)
     return {"ok": True}
 
@@ -231,7 +280,10 @@ def get_access(
             subject = db.get(Group, entry.subject_id)
         result.append({
             "subject_type": entry.subject_type,
-            "subject": subject.name if subject else "?",
+            # Accounts by id, groups by their (unique) name. `label` is what a
+            # person reads; the id is what the interface sends back.
+            "subject": (str(subject.id) if entry.subject_type == "user" else subject.name) if subject else "?",
+            "label": _subject_label(entry.subject_type, subject),
             "permission": entry.permission,
         })
     return result
@@ -254,7 +306,7 @@ def set_access(
     resolved = []
     for entry in payload.entries:
         if entry.subject_type == "user":
-            subject = db.query(User).filter(User.name == entry.subject).one_or_none()
+            subject = vaults.find_user(db, entry.subject)
         else:
             subject = db.query(Group).filter(Group.name == entry.subject).one_or_none()
         if subject is None:
@@ -269,8 +321,15 @@ def set_access(
         db.add(VaultAccess(vault_id=vault_id, subject_type=entry.subject_type,
                            subject_id=subject.id, permission=entry.permission))
     _audit(db, admin, "vault_access_changed", vault_id,
-           ", ".join(f"{e.subject_type}:{e.subject}={e.permission}" for e in payload.entries))
-    return [e.model_dump() for e in payload.entries]
+           ", ".join(f"{e.subject_type}:{_subject_label(e.subject_type, s)}={e.permission}"
+                     for e, s in resolved))
+    return [
+        {"subject_type": e.subject_type,
+         "subject": str(s.id) if e.subject_type == "user" else s.name,
+         "label": _subject_label(e.subject_type, s),
+         "permission": e.permission}
+        for e, s in resolved
+    ]
 
 
 # ------------------------------------------------------------------- content
@@ -342,7 +401,7 @@ async def write_content(
 
     # Compare-and-write in one piece: between reading the current ETag and
     # replacing the file, nobody else may slip in.
-    async with _write_mutex:
+    async with _write_section():
         current = storage.read(vault_id)
         current_etag = storage.compute_etag(current) if current is not None else ""
         if expected.strip('"') != current_etag:
@@ -351,15 +410,21 @@ async def write_content(
                 detail="the vault was changed elsewhere in the meantime",
             )
         etag, size = storage.write(vault_id, body)
-
-    vault.etag = etag
-    vault.size_bytes = size
-    # Every save is kept. Nothing here ever deletes on its own.
-    generation = history.keep(db, vault, body, user)
-    # The write counts as activity: the lock must not expire while someone is
-    # demonstrably working.
-    lock.expires_at = utcnow() + dt.timedelta(seconds=config.vault.lock_ttl_seconds)
-    _audit(db, user, "vault_written", vault.name, f"{size} bytes")
+        generation = None
+        try:
+            vault.etag = etag
+            vault.size_bytes = size
+            # Every save is kept. Nothing here ever deletes on its own.
+            generation = history.keep(db, vault, body, user)
+            # The write counts as activity: the lock must not expire while
+            # someone is demonstrably working.
+            lock.expires_at = utcnow() + dt.timedelta(seconds=config.vault.lock_ttl_seconds)
+            _audit(db, user, "vault_written", vault.name, f"{size} bytes")
+        except BaseException:
+            _undo_write(db, vault_id, current, generation.seq if generation else None)
+            raise
+        # Inside the mutex: the next writer must see file and rows agree.
+        _commit_or_undo(db, vault_id, current, generation.seq)
     # After the response, never before: a backup script may take its time, and
     # the person saving should not wait for it.
     background.add_task(hooks.run_all, vault_id, vault.name, generation.seq, user.name)
@@ -412,14 +477,20 @@ async def upload_content(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err)) from err
 
     replaced = storage.exists(vault_id)
-    async with _write_mutex:
+    async with _write_section():
+        previous = storage.read(vault_id)
         etag, size = storage.write(vault_id, body)
-
-    vault.etag = etag
-    vault.size_bytes = size
-    generation = history.keep(db, vault, body, admin, note="uploaded")
-    _audit(db, admin, "vault_uploaded", vault.name,
-           f"{size} bytes" + (" (replaced)" if replaced else ""))
+        generation = None
+        try:
+            vault.etag = etag
+            vault.size_bytes = size
+            generation = history.keep(db, vault, body, admin, note="uploaded")
+            _audit(db, admin, "vault_uploaded", vault.name,
+                   f"{size} bytes" + (" (replaced)" if replaced else ""))
+        except BaseException:
+            _undo_write(db, vault_id, previous, generation.seq if generation else None)
+            raise
+        _commit_or_undo(db, vault_id, previous, generation.seq)
     background.add_task(hooks.run_all, vault_id, vault.name, generation.seq, admin.name)
     return {"etag": etag, "size_bytes": size, "generation": generation.seq, "replaced": replaced}
 
@@ -453,6 +524,15 @@ def acquire_lock(
     _get_vault(db, vault_id)
     _require_permission(db, user, vault_id, vaults.READWRITE)
     lock, held_by_other = vaults.acquire(db, config, vault_id, user)
+    if lock is not None:
+        # Two processes may both have seen "no lock" and both insert one; the
+        # primary key lets only one through. The other gets the ordinary
+        # answer instead of a 500.
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            lock, held_by_other = None, vaults.active_lock(db, vault_id)
     if lock is None:
         # Not an error to shout about: the caller opens the vault read-only and
         # says who is editing.
@@ -502,9 +582,10 @@ def release_lock(
 
 
 @router.post("/{vault_id}/lock/release-beacon")
-def release_lock_beacon(
+async def release_lock_beacon(
     vault_id: str,
-    token: str,
+    request: Request,
+    token: str | None = None,
     db: DbSession = Depends(deps.get_db),
 ) -> dict:
     """Releasing the lock when the tab goes away.
@@ -514,8 +595,12 @@ def release_lock_beacon(
     there. That is acceptable here because the token itself is the proof: only
     whoever holds the lock knows it, and all this does is give it up early.
     Without this the next person would have to wait out the lifetime.
+
+    The token comes in the body, so it does not end up in access logs. The
+    query parameter is still read for pages loaded before this change.
     """
-    return {"released": vaults.release(db, vault_id, token)}
+    body = (await request.body())[:256].decode("utf-8", errors="replace").strip()
+    return {"released": vaults.release(db, vault_id, body or token or "")}
 
 
 # ------------------------------------------------------------------- history
@@ -566,7 +651,7 @@ def read_generation(
 
 @router.post("/{vault_id}/history/{seq}/restore",
              dependencies=[Depends(deps.require_csrf_header)])
-def restore_generation(
+async def restore_generation(
     vault_id: str,
     seq: int,
     request: Request,
@@ -598,11 +683,19 @@ def restore_generation(
     if text is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="unknown generation")
 
-    etag, size = storage.write(vault_id, text)
-    vault.etag = etag
-    vault.size_bytes = size
-    generation = history.keep(db, vault, text, user, note=f"restored from #{seq}")
-    _audit(db, user, "vault_restored", vault.name, f"#{seq} -> #{generation.seq}")
+    async with _write_section():
+        previous = storage.read(vault_id)
+        etag, size = storage.write(vault_id, text)
+        generation = None
+        try:
+            vault.etag = etag
+            vault.size_bytes = size
+            generation = history.keep(db, vault, text, user, note=f"restored from #{seq}")
+            _audit(db, user, "vault_restored", vault.name, f"#{seq} -> #{generation.seq}")
+        except BaseException:
+            _undo_write(db, vault_id, previous, generation.seq if generation else None)
+            raise
+        _commit_or_undo(db, vault_id, previous, generation.seq)
     # A restore changes the file like any other write, so the scripts run too.
     background.add_task(hooks.run_all, vault_id, vault.name, generation.seq, user.name)
     return {"etag": etag, "size_bytes": size, "generation": generation.seq}

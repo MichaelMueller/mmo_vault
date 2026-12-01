@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session as DbSession
 
 from .. import config as settings
-from .. import deps, providers, sessions
+from .. import deps, providers, sessions, vaults
 from ..config import Config
 from ..models import (
     Allowlist,
@@ -174,6 +174,7 @@ def _group_json(db: DbSession, group: Group) -> dict:
         "frozen": group.source == "provider"
         and (provider is None or not provider.enabled or not provider.sync_groups),
         "members": sorted(u.name for u in group.members),
+        "member_ids": sorted(u.id for u in group.members),
     }
 
 
@@ -537,7 +538,7 @@ def update_group(
                                 detail="membership of a provider group comes from the provider")
         members = []
         for name in payload.members:
-            user = db.query(User).filter(User.name == name).one_or_none()
+            user = vaults.find_user(db, name)
             if user is None:
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                                     detail=f"unknown account '{name}'")

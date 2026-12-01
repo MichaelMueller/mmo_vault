@@ -106,6 +106,13 @@ def create_app(database_url: str | None = None) -> FastAPI:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        # HSTS only where the page really came over HTTPS - directly, or via
+        # the reverse proxy in front (which binds us to loopback, so its
+        # X-Forwarded-Proto is the only one that can reach us). On plain HTTP
+        # the browser ignores it anyway, and localhost must stay reachable.
+        forwarded = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+        if request.url.scheme == "https" or forwarded == "https":
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         # Only what the application demonstrably does not use. clipboard-write
         # stays allowed - copying a password is the whole point.
         response.headers.setdefault(

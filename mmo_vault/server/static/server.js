@@ -68,9 +68,11 @@
       token: result.token,
       timer: setInterval(function(){
         renewLock(vaultId).catch(function(err){
-          /* The lock is gone - broken by an administrator, or expired while
-             the machine was asleep. Stop pretending it is held; the ETag will
-             refuse the write and the application says so. */
+          /* Only a 409 means the lock is gone (broken by an administrator, or
+             expired while the machine was asleep). Anything else - a dropped
+             connection, a restart of the service - is retried on the next beat;
+             the lock outlives a few missed renewals. */
+          if(!(err && err.lockLost)) return;
           stopHeartbeat(vaultId);
           delete locks[vaultId];
           if(typeof window.onVaultLockLost === 'function'){
@@ -113,9 +115,11 @@
     Object.keys(locks).forEach(function(vaultId){
       var held = locks[vaultId];
       if(!held) return;
+      /* The token in the body, not in the URL: URLs end up in access logs.
+         text/plain keeps it a "simple" request without a preflight. */
       navigator.sendBeacon(
-        '/api/vaults/' + vaultId + '/lock/release-beacon?token=' +
-        encodeURIComponent(held.token)
+        '/api/vaults/' + vaultId + '/lock/release-beacon',
+        new Blob([held.token], { type: 'text/plain' })
       );
     });
   });

@@ -76,6 +76,17 @@ def to_json(db: DbSession, generation: Generation) -> dict:
     }
 
 
+def after_commit(db: DbSession, action) -> None:
+    """Runs `action` once the session has committed - and never if it does not.
+
+    Deleting files is the step that cannot be undone, so it comes last: if the
+    commit fails, rows and files are still both there and still agree.
+    """
+    from sqlalchemy import event
+
+    event.listen(db, "after_commit", lambda _session: action(), once=True)
+
+
 def drop(db: DbSession, vault_id: str, seq: int) -> bool:
     generation = (
         db.query(Generation)
@@ -85,7 +96,7 @@ def drop(db: DbSession, vault_id: str, seq: int) -> bool:
     if generation is None:
         return False
     db.delete(generation)
-    storage.delete_generation(vault_id, seq)
+    after_commit(db, lambda: storage.delete_generation(vault_id, seq))
     return True
 
 
@@ -100,8 +111,10 @@ def drop_many(db: DbSession, vault_id: str, before_seq: int | None = None) -> in
     if before_seq is not None:
         query = query.filter(Generation.seq < before_seq)
     removed = 0
+    seqs = []
     for generation in list(query):
-        storage.delete_generation(vault_id, generation.seq)
+        seqs.append(generation.seq)
         db.delete(generation)
         removed += 1
+    after_commit(db, lambda: [storage.delete_generation(vault_id, s) for s in seqs])
     return removed

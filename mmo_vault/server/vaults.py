@@ -142,3 +142,21 @@ def holder_name(db: DbSession, lock: VaultLock | None) -> str | None:
         return None
     user = db.get(User, lock.user_id)
     return user.name if user else None
+
+
+def find_user(db, subject) -> "User | None":
+    """An account as the admin interface names it.
+
+    The id is the reference: display names come from the provider, change
+    with every sign-in and need not be unique - two people may both be called
+    Max Müller. A bare name is still accepted where exactly one account
+    carries it, so scripts that used names keep working; an ambiguous name is
+    refused rather than guessed.
+    """
+    from .models import User
+
+    text = str(subject).strip()
+    if text.isdigit():
+        return db.get(User, int(text))
+    matches = db.query(User).filter(User.name == text).limit(2).all()
+    return matches[0] if len(matches) == 1 else None

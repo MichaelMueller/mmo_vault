@@ -10,6 +10,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+
+try:  # POSIX only; elsewhere a single worker is the only safe setting
+    import fcntl
+except ImportError:  # pragma: no cover
+    fcntl = None
 import tempfile
 from pathlib import Path
 
@@ -162,6 +167,43 @@ def read_generation(vault_id: str, seq: int) -> str | None:
     if not path.is_file():
         return None
     return path.read_text(encoding="utf-8")
+
+
+class ProcessLock:
+    """Serialises writers across processes, not only across coroutines.
+
+    The asyncio lock in the API covers one process. With more than one worker
+    (a setting in /admin) compare-and-write would otherwise race: two
+    processes read the same ETag, both write, one change is lost - and the
+    generation counter collides. flock on a file in the data directory is held
+    by the process and released by the kernel if it dies.
+    """
+
+    def __init__(self) -> None:
+        self._file = None
+
+    def acquire(self) -> None:
+        path = environment.data_dir() / ".write.lock"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._file = open(path, "a+b")
+        if fcntl is not None:
+            fcntl.flock(self._file.fileno(), fcntl.LOCK_EX)
+
+    def release(self) -> None:
+        if self._file is None:
+            return
+        try:
+            if fcntl is not None:
+                fcntl.flock(self._file.fileno(), fcntl.LOCK_UN)
+        finally:
+            self._file.close()
+            self._file = None
+
+
+def remove_current(vault_id: str) -> None:
+    """Takes the current file away again - only used to undo a write whose
+    database half failed, for a slot that was empty before."""
+    current_path(vault_id).unlink(missing_ok=True)
 
 
 def delete_generation(vault_id: str, seq: int) -> None:

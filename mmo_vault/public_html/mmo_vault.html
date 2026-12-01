@@ -1511,7 +1511,12 @@ const I18N = {
     server_readonly_locked_unknown: 'Wird gerade bearbeitet — nur lesen.',
     server_empty_vault: '„{name}" ist noch leer — vergib ein Master-Passwort, um den Vault dort anzulegen.',
     server_empty_readonly: 'Dieser Vault ist noch leer und du hast kein Schreibrecht.',
-    server_lock_lost: 'Die Bearbeitungssperre ist weg. Speichern ist nicht mehr möglich — sichere deine Änderungen als lokale Datei.',
+    server_lock_lost: 'Die Bearbeitungssperre ist weg. Beim nächsten Speichern kannst du deine Änderungen als lokale Datei sichern.',
+    readonly_h: 'Nur lesen',
+    readonly_text: 'Dieser Vault ist nur zum Lesen geöffnet — weil du kein Schreibrecht hast oder jemand anders ihn gerade bearbeitet. Auf den Server kann nicht gespeichert werden. Deine Änderungen sind noch im Speicher.',
+    readonly_hint: 'Nur zum Lesen geöffnet — Änderungen lassen sich nur als lokale Datei speichern.',
+    lock_lost_h: 'Bearbeitungssperre verloren',
+    lock_lost_text: 'Die Sperre ist abgelaufen oder wurde aufgehoben, Speichern auf den Server ist nicht mehr möglich. Deine Änderungen sind noch im Speicher.',
     toast_reloaded: 'Neu geladen.',
     server_or_local: 'oder lokale Datei',
     server_no_vaults: 'Für dieses Konto ist noch kein Vault freigegeben.',
@@ -1808,7 +1813,12 @@ const I18N = {
     server_readonly_locked_unknown: 'Currently being edited - read only.',
     server_empty_vault: '"{name}" is still empty - choose a master password to create the vault there.',
     server_empty_readonly: 'This vault is still empty and you have no write permission.',
-    server_lock_lost: 'The editing lock is gone. Saving is no longer possible - rescue your changes into a local file.',
+    server_lock_lost: 'The editing lock is gone. When you save next, you can rescue your changes into a local file.',
+    readonly_h: 'Read only',
+    readonly_text: 'This vault is open read-only — you have no write permission, or somebody else is editing it. It cannot be saved to the server. Your changes are still in memory.',
+    readonly_hint: 'Opened read-only — changes can only be saved as a local file.',
+    lock_lost_h: 'Editing lock lost',
+    lock_lost_text: 'The lock expired or was lifted, saving to the server is no longer possible. Your changes are still in memory.',
     toast_reloaded: 'Reloaded.',
     server_or_local: 'or a local file',
     server_no_vaults: 'No vault has been shared with this account yet.',
@@ -3135,6 +3145,10 @@ async function openServerVault(vault){
 /* Writing to the server. No picker and no download fallback: it is written
    where it came from, or not at all - and the caller learns which. */
 async function saveToServer(jsonText){
+  // Read-only (no write permission, somebody else holds the lock, or the
+  // lock was lost): the server would refuse. Offer the local file instead of
+  // a failing request and changes that vanish at the next lock.
+  if(!state.source.writable) return await offerConflictChoice('readonly');
   try{
     await state.source.write(jsonText);
     state.dirty = false;
@@ -3151,8 +3165,7 @@ async function saveToServer(jsonText){
     if(err && err.conflict) return await offerConflictChoice();
     if(err && err.lockLost){
       state.source.writable = false;
-      showToast(t('server_lock_lost'));
-      return false;
+      return await offerConflictChoice('lockLost');
     }
     showToast(t('err_server_write') + (err.message || err));
     return false;
@@ -3167,7 +3180,15 @@ async function saveToServer(jsonText){
 const conflictOverlay = document.getElementById('conflictOverlay');
 let conflictResolve = null;
 
-function offerConflictChoice(){
+/* The same three ways out serve three situations: somebody else saved
+   (conflict), the vault is read-only, or the editing lock is gone. Only the
+   words differ. */
+function offerConflictChoice(kind = 'conflict'){
+  const keys = { conflict: ['conflict_h', 'conflict_text'],
+                 readonly: ['readonly_h', 'readonly_text'],
+                 lockLost: ['lock_lost_h', 'lock_lost_text'] }[kind];
+  document.getElementById('conflictTitle').textContent = t(keys[0]);
+  conflictOverlay.querySelector('[data-i18n="conflict_text"]').textContent = t(keys[1]);
   return new Promise(resolve => {
     conflictResolve = resolve;
     conflictOverlay.classList.add('show');
@@ -3387,6 +3408,9 @@ function enterApp(){
     pendingSearchFromUrl = null;
   }
   setActiveTypeFilter('all');
+  if(state.source && state.source.kind === 'server' && !state.source.writable){
+    showToast(t('readonly_hint'));
+  }
   resetAutoLockTimer();
   startTotpTicker();
   startAutoLockDisplayTicker();

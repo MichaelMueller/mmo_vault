@@ -186,7 +186,7 @@ def test_the_migration_lifts_only_the_old_defaults(data_dir):
     from mmo_vault.server.models import Setting
 
     migrations.upgrade_to_head()
-    command.downgrade(migrations.alembic_config(), "-1")
+    command.downgrade(migrations.alembic_config(), "b2d41f7c9a05")  # before c3f18a740b62
     db.init()
     with db.session_scope() as session:
         session.query(Setting).filter(Setting.key.in_(

@@ -39,7 +39,10 @@ def _oauth_client(provider: Provider):
         client_id=provider.client_id,
         client_secret=provider.client_secret,
         server_metadata_url=provider.issuer.rstrip("/") + "/.well-known/openid-configuration",
-        client_kwargs={"scope": provider.scopes},
+        # PKCE on top of the client secret: an intercepted authorization code
+        # is useless without the verifier, which never leaves this service
+        # (it sits in the signed state cookie next to the state).
+        client_kwargs={"scope": provider.scopes, "code_challenge_method": "S256"},
     )
     return oauth.create_client(provider.name)
 

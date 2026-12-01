@@ -132,8 +132,12 @@ async function editShares(vault, current){
     'Wer schreiben darf, kennt zwangsläufig das Master-Passwort. Ein Entzug '
     + 'nimmt den Zugriff auf den Dienst, nicht die Kenntnis des Passworts.';
 
+  // Accounts travel as their id - display names need not be unique. `label`
+  // is only for reading.
+  const userLabel = u => u.email ? u.name + ' <' + u.email + '>' : u.name;
   let entries = current.map(a => ({
-    subject_type: a.subject_type, subject: a.subject, permission: a.permission
+    subject_type: a.subject_type, subject: a.subject, permission: a.permission,
+    label: a.label || a.subject
   }));
 
   function fillSubjects(){
@@ -142,10 +146,10 @@ async function editShares(vault, current){
     const groupUsers = document.createElement('optgroup');
     groupUsers.label = 'Konten';
     allUsers.forEach(u => {
-      if(taken.has('user:' + u.name)) return;
+      if(taken.has('user:' + u.id)) return;
       const option = document.createElement('option');
-      option.value = 'user:' + u.name;
-      option.textContent = u.name;
+      option.value = 'user:' + u.id;
+      option.textContent = userLabel(u);
       groupUsers.appendChild(option);
     });
     const groupGroups = document.createElement('optgroup');
@@ -176,10 +180,10 @@ async function editShares(vault, current){
 
       const name = document.createElement('span');
       name.className = 'entry-name';
-      name.textContent = (entry.subject_type === 'group' ? '#' : '') + entry.subject;
+      name.textContent = (entry.subject_type === 'group' ? '#' : '') + entry.label;
 
       const select = document.createElement('select');
-      select.setAttribute('aria-label', 'Recht für ' + entry.subject);
+      select.setAttribute('aria-label', 'Recht für ' + entry.label);
       [['readwrite','Schreiben'], ['read','Lesen']].forEach(([value, text]) => {
         const option = document.createElement('option');
         option.value = value; option.textContent = text;
@@ -198,14 +202,18 @@ async function editShares(vault, current){
   document.getElementById('shareAdd').onclick = () => {
     if(!subject.value) return;
     const [type, ...rest] = subject.value.split(':');
-    entries.push({ subject_type: type, subject: rest.join(':'), permission: permission.value });
+    const option = subject.options[subject.selectedIndex];
+    const label = type === 'group' ? rest.join(':') : option.textContent;
+    entries.push({ subject_type: type, subject: rest.join(':'), permission: permission.value, label });
     draw();
     fillSubjects();
   };
 
   draw();
   fillSubjects();
-  return await ask(dialog) === 'save' ? entries : null;
+  return await ask(dialog) === 'save'
+    ? entries.map(({ subject_type, subject, permission }) => ({ subject_type, subject, permission }))
+    : null;
 }
 
 /* Ticking a list. Used for group members and for the local groups of an
@@ -398,8 +406,8 @@ async function loadAll(){
         const chosen = await pick(
           'Mitglieder von ' + group.name,
           'Konten, die zu dieser Gruppe gehören.',
-          allUsers.map(u => [u.name, u.name, u.email]),
-          group.members);
+          allUsers.map(u => [String(u.id), u.name, u.email]),
+          (group.member_ids || []).map(String));
         if(chosen === null) return;
         guard(() => api('/api/groups/' + group.id, { method:'PATCH',
           body: JSON.stringify({ members: chosen }) }));
@@ -422,7 +430,7 @@ async function loadAll(){
     cell(row, vault.name, 'Vault').title = vault.description || '';
     const access = await api('/api/vaults/' + vault.id + '/access');
     cell(row, access.length
-      ? access.map(a => (a.subject_type === 'group' ? '#' : '') + a.subject
+      ? access.map(a => (a.subject_type === 'group' ? '#' : '') + (a.label || a.subject)
                         + (a.permission === 'read' ? ' (lesen)' : '')).join(', ')
       : 'niemand', 'Freigaben');
     cell(row, vault.locked_by ? 'in Bearbeitung: ' + vault.locked_by

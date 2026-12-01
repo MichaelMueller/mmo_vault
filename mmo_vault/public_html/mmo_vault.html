@@ -543,6 +543,29 @@ h1.brand{
   font-size:13px; color:var(--on-surface-variant);
 }
 .md-preview:empty::before{content:attr(data-empty); opacity:.6;}
+.md-tabs .md-maximize{margin-left:auto;}
+
+/* The entry dialog is a working surface, not a confirmation: wider than the
+   other dialogs, and for notes wider and taller still, so that a page of text
+   fits without scrolling inside a five-line box. */
+.dialog.dialog-entry{max-width:760px;}
+.dialog.dialog-entry.is-note{max-width:1100px; max-height:94vh;}
+.dialog-entry.is-note #entryNotes{min-height:45vh;}
+.dialog-entry.is-note .md-preview{min-height:45vh; max-height:60vh;}
+.dialog-entry .cf-edit textarea{min-height:140px;}
+
+/* Full view for a note: the dialog takes the whole window, and everything but
+   title, tabs and content steps aside. The content grows into the space. */
+.overlay.is-maximized{padding:0;}
+.dialog.dialog-entry.is-maximized{
+  max-width:none; max-height:none; width:100%; height:100%;
+  border-radius:0; border:none;
+  display:flex; flex-direction:column;
+}
+.dialog.is-maximized .hide-when-maximized{display:none !important;}
+.dialog.is-maximized #notesFieldWrap{flex:1 1 auto; min-height:0; margin-bottom:12px;}
+.dialog.is-maximized #entryNotes{flex:1 1 auto; min-height:0; height:100%; resize:none;}
+.dialog.is-maximized .md-preview{flex:1 1 auto; min-height:0; max-height:none;}
 
 .entry-tags{display:flex; flex-wrap:wrap; gap:5px; margin-top:10px;}
 .entry-tags .tag-pill{
@@ -973,12 +996,12 @@ h1.brand{
 
 <!-- ============ ENTRY DIALOG ============ -->
 <div class="overlay" id="entryDialogOverlay">
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="entryDialogTitle">
+  <div class="dialog dialog-entry" id="entryDialog" role="dialog" aria-modal="true" aria-labelledby="entryDialogTitle">
     <h3 id="entryDialogTitle" data-i18n="new_entry">Neuer Eintrag</h3>
     <input type="hidden" id="entryId">
     <input type="hidden" id="entryType" value="zugang">
 
-    <div class="type-select-row" id="typeSelectRow">
+    <div class="type-select-row hide-when-maximized" id="typeSelectRow">
       <button type="button" class="seg-btn active" data-type="zugang" data-i18n="type_zugang">🔑 Zugang</button>
       <button type="button" class="seg-btn" data-type="freitext" data-i18n="type_freitext">📝 Freitext</button>
     </div>
@@ -988,7 +1011,7 @@ h1.brand{
       <label for="entryTitle" data-i18n="entry_title_label">Titel (z. B. Google, Bank)</label>
     </div>
 
-    <div id="fieldsZugang">
+    <div id="fieldsZugang" class="hide-when-maximized">
       <div class="field">
         <input type="text" id="entryUrl" placeholder=" " autocomplete="off">
         <label for="entryUrl" data-i18n="entry_url_label">URL (optional)</label>
@@ -1026,6 +1049,7 @@ h1.brand{
     <div class="md-tabs" id="notesTabs" style="display:none;">
       <button type="button" class="md-tab active" id="tabNotesEdit" data-i18n="tab_edit">Bearbeiten</button>
       <button type="button" class="md-tab" id="tabNotesPreview" data-i18n="tab_preview">Vorschau</button>
+      <button type="button" class="md-tab md-maximize" id="btnNotesMaximize" aria-pressed="false">⤢ Vollbild</button>
     </div>
     <div class="field" id="notesFieldWrap">
       <textarea id="entryNotes" placeholder=" " rows="2"></textarea>
@@ -1035,19 +1059,19 @@ h1.brand{
 
     <!-- Only for notes: labelled fields of the person's own choosing - one line
          of text, a password, or a block of text. -->
-    <div class="attachment-section" id="customFieldsSection" style="display:none;">
+    <div class="attachment-section hide-when-maximized" id="customFieldsSection" style="display:none;">
       <span class="field-label" data-i18n="custom_fields_label">Eigene Felder</span>
       <div id="customFieldList"></div>
       <button type="button" class="btn btn-text" id="btnAddCustomField" data-i18n="add_custom_field_btn">＋ Feld hinzufügen</button>
     </div>
 
-    <div class="tag-input-box" id="tagInputBox">
+    <div class="tag-input-box hide-when-maximized" id="tagInputBox">
       <span class="field-label" data-i18n="tags_label">Tags</span>
       <div id="tagChipsContainer" style="display:contents;"></div>
       <input type="text" id="tagInputField" data-i18n-placeholder="tag_input_placeholder" data-i18n-aria="tags_label" placeholder="Tag eingeben + Enter">
     </div>
 
-    <div class="attachment-section">
+    <div class="attachment-section hide-when-maximized">
       <span class="field-label" data-i18n="attachments_label">Dateianhänge</span>
       <div id="attachmentList"></div>
       <button type="button" class="btn btn-text" id="btnAddAttachment" data-i18n="add_attachment_btn">📎 Datei anhängen</button>
@@ -1454,6 +1478,8 @@ const I18N = {
     notes_show_less: 'weniger anzeigen',
     tab_edit: 'Bearbeiten',
     tab_preview: 'Vorschau',
+    notes_maximize: '⤢ Vollbild',
+    notes_restore: '⤡ Verkleinern',
     preview_empty: 'Noch kein Inhalt.',
     change_password_h: 'Master-Passwort ändern',
     current_master_password: 'Aktuelles Master-Passwort',
@@ -1746,6 +1772,8 @@ const I18N = {
     notes_show_less: 'show less',
     tab_edit: 'Edit',
     tab_preview: 'Preview',
+    notes_maximize: '⤢ Full view',
+    notes_restore: '⤡ Restore',
     preview_empty: 'No content yet.',
     change_password_h: 'Change master password',
     current_master_password: 'Current master password',
@@ -1976,6 +2004,7 @@ function setLang(lang){
   setActiveTypeFilter(activeTypeFilter);
   if(historyOverlay.classList.contains('show')) renderHistoryList();
   updateTotpParamsHint();
+  setNotesMaximized(isNotesMaximized());
   updateMoreLangLabel();
   // If the Web Crypto API is unavailable, the notice has to appear in the new
   // language - it lives in lockStatus, not in a data-i18n element.
@@ -5285,14 +5314,35 @@ function setDialogType(type){
   // Preview only for notes, because only those are rendered as Markdown.
   document.getElementById('notesTabs').style.display = isNote ? 'flex' : 'none';
   if(!isNote) setNotesTab(false);
+  document.getElementById('entryDialog').classList.toggle('is-note', isNote);
   if(isNote){
     notesLabel.textContent = t('content_label');
-    notesArea.rows = 8;
+    notesArea.rows = 16;
   } else {
     notesLabel.textContent = t('notes_label');
     notesArea.rows = 2;
+    setNotesMaximized(false);
   }
 }
+
+/* Full view for the content of a note. Escape and closing the dialog leave it
+   first, so that the next entry does not open full-screen by surprise. */
+function isNotesMaximized(){
+  return document.getElementById('entryDialog').classList.contains('is-maximized');
+}
+function setNotesMaximized(on){
+  const dialog = document.getElementById('entryDialog');
+  dialog.classList.toggle('is-maximized', on);
+  entryOverlay.classList.toggle('is-maximized', on);
+  const btn = document.getElementById('btnNotesMaximize');
+  btn.textContent = t(on ? 'notes_restore' : 'notes_maximize');
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  if(on){
+    const area = document.getElementById('entryNotes');
+    if(document.getElementById('notesFieldWrap').style.display !== 'none') area.focus();
+  }
+}
+document.getElementById('btnNotesMaximize').onclick = () => setNotesMaximized(!isNotesMaximized());
 document.querySelectorAll('#typeSelectRow .seg-btn').forEach(btn => {
   btn.onclick = () => setDialogType(btn.dataset.type);
 });
@@ -5351,7 +5401,7 @@ function renderCustomFieldEditor(){
       value.type = 'text';
       value.autocomplete = 'off';
     } else {
-      value.rows = 3;
+      value.rows = 6;
     }
     value.placeholder = t('cf_value_placeholder');
     value.value = field.value || '';
@@ -5636,11 +5686,12 @@ function openEntryDialog(entry){
   renderTagChips();
   renderAttachmentList();
   updateTotpParamsHint();
+  setNotesMaximized(false);
   setDialogType(entry ? (entry.type || 'zugang') : 'zugang');
   entryOverlay.classList.add('show');
   setTimeout(()=> document.getElementById('entryTitle').focus(), 50);
 }
-function closeEntryDialog(){ entryOverlay.classList.remove('show'); }
+function closeEntryDialog(){ setNotesMaximized(false); entryOverlay.classList.remove('show'); }
 
 document.getElementById('btnAddEntry').onclick = () => openEntryDialog(null);
 document.getElementById('btnCancelEntry').onclick = closeEntryDialog;
@@ -6054,6 +6105,9 @@ function closeTopmostDialog(){
   // Before all others: the fallback dialog holds a promise open that has to be
   // resolved when closing. Escape counts as cancel.
   if(resolveSaveFallback('cancel')) return true;
+  // Escape in the full view returns to the dialog instead of dropping the
+  // whole entry along with the text just typed.
+  if(entryOverlay.classList.contains('show') && isNotesMaximized()){ setNotesMaximized(false); return true; }
   for(const id of DIALOG_CLOSE_ORDER){
     const el = document.getElementById(id);
     if(el && el.classList.contains('show')){ el.classList.remove('show'); return true; }

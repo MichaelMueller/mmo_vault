@@ -28,6 +28,12 @@ COOKIE_NAME = "mmo_vault_session"
 REMEMBER_COOKIE = "mmo_vault_provider"
 REMEMBER_DAYS = 365
 
+# The address of the last successful sign-in, handed to the provider as
+# login_hint. With several Google accounts in the browser, Google otherwise
+# shows its account chooser every single time. Only in this browser, HttpOnly,
+# and only ever sent back to this service.
+HINT_COOKIE = "mmo_vault_login_hint"
+
 # How stale `last_seen_at` may become before a request refreshes it.
 #
 # It used to be written on every authenticated request, which made a write
@@ -86,6 +92,30 @@ def remember_provider(response: Response, config: Config, provider_name: str) ->
         max_age=REMEMBER_DAYS * 24 * 3600,
         path="/",
     )
+
+
+def remember_login_hint(response: Response, config: Config, email: str) -> None:
+    """Like remember_provider: survives signing out, on purpose."""
+    if not email or len(email) > 255:
+        return
+    response.set_cookie(
+        HINT_COOKIE,
+        email,
+        httponly=True,
+        secure=config.origin.startswith("https://"),
+        samesite="lax",
+        max_age=REMEMBER_DAYS * 24 * 3600,
+        path="/",
+    )
+
+
+def forget_login_hint(response: Response) -> None:
+    response.delete_cookie(HINT_COOKIE, path="/")
+
+
+def login_hint(request) -> str | None:
+    value = (request.cookies.get(HINT_COOKIE) or "").strip()
+    return value if "@" in value and len(value) <= 255 else None
 
 
 def lookup(db: DbSession, config: Config, session_id: str | None) -> Session | None:

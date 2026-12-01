@@ -215,3 +215,57 @@ def test_the_oauth_client_uses_pkce(configured):
     with db.session_scope() as session:
         client = _oauth_client(_provider(session))
     assert client.client_kwargs.get("code_challenge_method") == "S256"
+
+
+# --------------------------------------------- no account chooser every time
+
+from urllib.parse import parse_qs, urlsplit  # noqa: E402
+
+from authlib.integrations.starlette_client import StarletteOAuth2App  # noqa: E402
+
+from mmo_vault.server import sessions as _sessions  # noqa: E402
+
+
+@pytest.fixture
+def fake_metadata(monkeypatch):
+    async def load(self):
+        return {"authorization_endpoint": "https://idp.example.test/auth",
+                "token_endpoint": "https://idp.example.test/token",
+                "issuer": "https://idp.example.test"}
+    monkeypatch.setattr(StarletteOAuth2App, "load_server_metadata", load)
+
+
+def _begin(client, query=""):
+    from .conftest import provider as _provider
+    with db.session_scope() as session:
+        name = _provider(session).name
+    response = client.get(f"/auth/oidc/{name}{query}", follow_redirects=False)
+    assert response.status_code in (302, 303, 307), response.text
+    return parse_qs(urlsplit(response.headers["location"]).query)
+
+
+def test_the_last_address_goes_along_as_login_hint(app, fake_metadata):
+    with TestClient(app, base_url="https://vault.example.test") as client:
+        assert "login_hint" not in _begin(client)          # nothing remembered yet
+        client.cookies.set(_sessions.HINT_COOKIE, "ich@example.test")
+        params = _begin(client)
+        assert params["login_hint"] == ["ich@example.test"]
+        assert params["code_challenge_method"] == ["S256"]
+        assert "prompt" not in params
+        # "Another account" asks for the chooser and drops the hint.
+        other = _begin(client, "?other=1")
+        assert other["prompt"] == ["select_account"]
+        assert "login_hint" not in other
+
+
+def test_a_refused_sign_in_forgets_the_hint():
+    from starlette.responses import Response
+    response = Response()
+    _sessions.forget_login_hint(response)
+    assert _sessions.HINT_COOKIE in response.headers["set-cookie"]
+    assert "Max-Age=0" in response.headers["set-cookie"] or "expires=" in response.headers["set-cookie"].lower()
+
+
+def test_the_login_page_offers_another_account(anonymous):
+    assert "?other=1" in anonymous.get("/login?choose=1").text
+    assert "?other=1" in anonymous.get("/login?denied=1").text

@@ -72,7 +72,18 @@ async def begin(
 ):
     provider = _provider_or_404(db, name)
     client = _oauth_client(provider)
-    return await client.authorize_redirect(request, providers.redirect_uri(config, provider))
+    extra = {}
+    if "other" in request.query_params:
+        # "Use another account": the chooser is exactly what is wanted here.
+        extra["prompt"] = "select_account"
+    else:
+        # The account that signed in last time. Google and Microsoft then skip
+        # their account chooser; a provider that does not know the parameter
+        # ignores it.
+        hint = sessions.login_hint(request)
+        if hint:
+            extra["login_hint"] = hint
+    return await client.authorize_redirect(request, providers.redirect_uri(config, provider), **extra)
 
 
 @router.get("/{name}/callback")
@@ -100,7 +111,12 @@ async def callback(
         # account disabled. Which one is none of the caller's business - and it
         # is a page, not a JSON body: the browser was sent here by a redirect,
         # nobody is reading responses.
-        return RedirectResponse(url="/login?denied=1", status_code=status.HTTP_303_SEE_OTHER)
+        denied = RedirectResponse(url="/login?denied=1", status_code=status.HTTP_303_SEE_OTHER)
+        # The remembered address may be exactly the one that is refused (the
+        # wrong Google account) - without forgetting it, every retry would
+        # pick it again.
+        sessions.forget_login_hint(denied)
+        return denied
 
     if sync.supports(provider):
         await sync_groups_on_login(db, provider, user, token.get("access_token") or "")
@@ -110,6 +126,7 @@ async def callback(
     response = RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
     sessions.attach_cookie(response, config, session)
     sessions.remember_provider(response, config, provider.name)
+    sessions.remember_login_hint(response, config, user.email)
     return response
 
 

@@ -1244,7 +1244,7 @@ h1.brand{
 <div class="overlay" id="conflictOverlay">
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="conflictTitle">
     <h3 id="conflictTitle" data-i18n="conflict_h">Woanders geändert</h3>
-    <p style="font-size:13.5px; line-height:1.6; color:var(--on-surface-variant); margin:0 0 16px;" data-i18n="conflict_text">Der Vault wurde auf dem Server zwischenzeitlich geändert. Deine Änderungen sind noch im Speicher und werden nicht überschrieben.</p>
+    <p style="font-size:13.5px; line-height:1.6; color:var(--on-surface-variant); margin:0 0 16px;" data-i18n="conflict_text">Der Vault wurde zwischenzeitlich an anderer Stelle geändert — in einem anderen Tab, auf einem anderen Gerät oder auf dem Server. Deine Änderungen sind noch im Speicher, nichts wurde überschrieben.</p>
     <div class="lock-actions">
       <button class="btn btn-text" id="btnConflictCancel" data-i18n="cancel">Abbrechen</button>
       <button class="btn btn-outline btn-block" id="btnConflictSaveAs" data-i18n="conflict_save_as">Als lokale Datei speichern</button>
@@ -1504,7 +1504,7 @@ const I18N = {
     last_file_default: 'Letzte Datei laden',
     server_logout: 'Abmelden',
     conflict_h: 'Woanders geändert',
-    conflict_text: 'Der Vault wurde auf dem Server zwischenzeitlich geändert. Deine Änderungen sind noch im Speicher und werden nicht überschrieben.',
+    conflict_text: 'Der Vault wurde zwischenzeitlich an anderer Stelle geändert — in einem anderen Tab, auf einem anderen Gerät oder auf dem Server. Deine Änderungen sind noch im Speicher, nichts wurde überschrieben.',
     conflict_save_as: 'Als lokale Datei speichern',
     conflict_reload: 'Neu laden, Änderungen verwerfen',
     server_readonly_locked: 'Wird gerade von {user} bearbeitet — nur lesen.',
@@ -1633,6 +1633,9 @@ const I18N = {
     status_file_loaded: 'Datei geladen: ',
     toast_link_forgotten: 'Verknüpfung zur Datei vergessen.',
     toast_autolocked_dirty: 'Automatisch gesperrt — ungespeicherte Änderungen gingen ggf. verloren.',
+    toast_autolocked_saved: 'Automatisch gesperrt — deine Änderungen wurden vorher gespeichert.',
+    confirm_drop_login_fields: 'Als Freitext gespeichert verliert dieser Eintrag URL, Benutzername, Passwort und 2FA-Secret. Trotzdem umwandeln?',
+    import_type_forced: '{n} Zeile(n) mit Passwort oder 2FA als Zugang importiert.',
     err_current_pw_required: 'Bitte das aktuelle Master-Passwort eingeben.',
     err_new_pw_min: 'Das neue Master-Passwort sollte mindestens 8 Zeichen haben.',
     err_new_pw_mismatch: 'Die neuen Passwörter stimmen nicht überein.',
@@ -1798,7 +1801,7 @@ const I18N = {
     last_file_default: 'Load last file',
     server_logout: 'Sign out',
     conflict_h: 'Changed elsewhere',
-    conflict_text: 'The vault was changed on the server in the meantime. Your changes are still in memory and will not be overwritten.',
+    conflict_text: 'The vault was changed elsewhere in the meantime — in another tab, on another device or on the server. Your changes are still in memory, nothing was overwritten.',
     conflict_save_as: 'Save as a local file',
     conflict_reload: 'Reload and discard changes',
     server_readonly_locked: 'Currently being edited by {user} - read only.',
@@ -1927,6 +1930,9 @@ const I18N = {
     status_file_loaded: 'File loaded: ',
     toast_link_forgotten: 'File link forgotten.',
     toast_autolocked_dirty: 'Locked automatically — unsaved changes may have been lost.',
+    toast_autolocked_saved: 'Locked automatically — your changes were saved first.',
+    confirm_drop_login_fields: 'Saved as a note, this entry loses its URL, username, password and 2FA secret. Convert anyway?',
+    import_type_forced: '{n} row(s) with a password or 2FA imported as logins.',
     err_current_pw_required: 'Please enter the current master password.',
     err_new_pw_min: 'The new master password should be at least 8 characters long.',
     err_new_pw_mismatch: 'The new passwords do not match.',
@@ -2019,6 +2025,14 @@ const RECORD_TYPES = [
   { id: 'zugang',   labelKey: 'type_zugang',   badgeKey: 'type_zugang_badge' },
   { id: 'freitext', labelKey: 'type_freitext', badgeKey: 'type_freitext_badge' }
 ];
+/* The app writes 'zugang' and 'freitext', always lowercase. Files edited by
+   hand or produced elsewhere may say 'Zugang' or 'login' - compared exactly,
+   such an entry would hide its 2FA and lose it on the next save. */
+function normalizeType(type){
+  const v = String(type || '').trim().toLowerCase();
+  if(v === 'freitext' || v === 'note' || v === 'notiz') return 'freitext';
+  return 'zugang';
+}
 function typeConfig(id){
   return RECORD_TYPES.find(t => t.id === id) || RECORD_TYPES[0];
 }
@@ -2873,7 +2887,7 @@ async function useRememberedFile(){
     try{ vault = parseVaultText(text); }catch(err){ setLockStatus(t('err_invalid_vault'), 'error'); return; }
     state.pendingVault = vault;
     state.pendingSource = 'file';
-    state.source = fsaSource(handle);
+    state.source = fsaSource(handle, text);
     setLockStatus(t('status_file_loaded') + handle.name, 'info');
     showPasswordStep();
   }catch(err){
@@ -2917,7 +2931,7 @@ async function loadFileViaPicker(){
       try{ vault = parseVaultText(text); }catch(err){ setLockStatus(t('err_invalid_vault'), 'error'); return; }
       state.pendingVault = vault;
       state.pendingSource = 'file';
-      state.source = fsaSource(handle);
+      state.source = fsaSource(handle, text);
       await storeFileHandle(handle);
       await refreshRememberedFileButton();
       setLockStatus(t('status_file_loaded') + handle.name, 'info');
@@ -3231,6 +3245,10 @@ async function tryUnlockPendingVault(){
     state.salt = salt;
     state.iterations = vault.iterations;
     state.entries = Array.isArray(payload.entries) ? payload.entries : [];
+    state.entries.forEach(e => {
+      const type = normalizeType(e.type);
+      if(e.type !== type){ e.type = type; state.typesNormalized = true; }
+    });
     state.history = Array.isArray(payload.history) ? payload.history : [];
     state.fileBlockLines = vault.fileBlocks || new Map();
     // Deliberately left encrypted - decryption happens only once somebody
@@ -3256,6 +3274,7 @@ async function tryUnlockPendingVault(){
     // Assign numbers after the fact. As with the KDF upgrade the vault is marked
     // unsaved so the assignment becomes permanent.
     if(assignMissingEntryNums()) state.dirty = true;
+    if(state.typesNormalized){ state.dirty = true; state.typesNormalized = false; }
     await upgradeKdfIfOutdated(pw);
     enterApp();
   }catch(err){
@@ -3449,7 +3468,9 @@ function lockApp(){
   refreshServerVaults();
 }
 
-['keydown','click','touchstart'].forEach(evt=>{
+// `input` as well: pasting a 2FA secret with the mouse or typing on a phone
+// keyboard does not always fire keydown here.
+['keydown','click','touchstart','input'].forEach(evt=>{
   document.addEventListener(evt, resetAutoLockTimer, {passive:true});
 });
 let autoLockDeadline = null;
@@ -3466,11 +3487,30 @@ function resetAutoLockTimer(){
   }
   autoLockDeadline = Date.now() + minutes * 60 * 1000;
   updateAutoLockDisplay();
-  autoLockTimer = setTimeout(()=>{
-    const wasDirty = state.dirty;
-    lockApp();
-    if(wasDirty) showToast(t('toast_autolocked_dirty'));
-  }, minutes * 60 * 1000);
+  autoLockTimer = setTimeout(autoLockNow, minutes * 60 * 1000);
+}
+
+/* Locking used to throw away whatever was not saved yet - typically the 2FA
+   secret pasted into an open entry while the person was on the website's tab
+   typing the confirmation code. Now the open dialog is taken over first, and
+   where the vault can be written without asking (a linked file, the server)
+   it is saved before locking. A save that needs a decision (conflict) does not
+   hold the lock open: after a short wait it locks regardless, and says so. */
+async function autoLockNow(){
+  if(entryOverlay.classList.contains('show')){
+    saveEntryFromDialog(true);
+    closeEntryDialog();
+  }
+  let saved = false;
+  if(state.dirty && state.source && state.source.writable){
+    const timeout = new Promise(resolve => setTimeout(() => resolve(false), 15000));
+    try{ saved = await Promise.race([saveToFile(), timeout]); }catch(err){ saved = false; }
+    resolveConflict(false);
+  }
+  const wasDirty = state.dirty;
+  lockApp();
+  if(wasDirty) showToast(t('toast_autolocked_dirty'));
+  else if(saved) showToast(t('toast_autolocked_saved'));
 }
 
 function startAutoLockDisplayTicker(){
@@ -3878,16 +3918,32 @@ async function offerSaveFallback(jsonText, reason){
            thrown, not swallowed - saveToFile() decides what to offer then.
    ============================================================ */
 
-function fsaSource(handle){
+/* `baseline` is the file content this session last read or wrote. Before
+   writing, the file is compared against it: if another tab or another device
+   (a synced Nextcloud folder) saved in the meantime, writing our whole state
+   would silently throw their changes away - including a freshly added 2FA
+   secret. That is reported as a conflict instead, the same as on the server.
+   null = nothing known yet (a brand-new file), nothing to compare. */
+function fsaSource(handle, baseline = null){
   return {
     kind: 'fsa',
     get name(){ return handle.name; },
     handle,
     readable: true,
     writable: true,
-    async read(){ return (await handle.getFile()).text(); },
+    async read(){ baseline = await (await handle.getFile()).text(); return baseline; },
     async write(text){
+      if(baseline !== null){
+        let onDisk = null;
+        try{ onDisk = await (await handle.getFile()).text(); }catch(err){ onDisk = null; }
+        if(onDisk !== null && onDisk !== baseline){
+          const conflict = new Error('file changed since it was loaded');
+          conflict.conflict = true;
+          throw conflict;
+        }
+      }
       await writeVaultToHandle(handle, text);
+      baseline = text;
       await storeFileHandle(handle);
       return true;
     }
@@ -4016,6 +4072,9 @@ async function saveToFile(){
       refreshRememberedFileButton();
       return downloadVaultFile(jsonText);
     }
+    // Somebody else saved the file in the meantime. Nothing was written; the
+    // same three ways out as on the server.
+    if(err && err.conflict) return await offerConflictChoice();
     // The file itself has been rolled back by writeVaultToHandle(), but the
     // changes only exist in memory - offer a download or a new location.
     return offerSaveFallback(jsonText, err.message || err.name);
@@ -4264,6 +4323,7 @@ async function restoreDeletedEntry(id){
   const restored = { id, num: Number.isInteger(tombstone.num) && tombstone.num > 0 ? tombstone.num : takeNextEntryNum() };
   VERSION_FIELDS.forEach(f => { if(snapshot[f] !== undefined) restored[f] = snapshot[f]; });
   restored.tags = (snapshot.tags || []).slice();
+  restored.fields = cloneFields(snapshot.fields);
   // Attachments without a block are lost (history deleted, retention gone) -
   // they are skipped instead of creating a dead reference.
   const all = (snapshot.attachments || []);
@@ -4527,6 +4587,14 @@ function restoreVersionField(version, field){
   if(field === 'tags') updated.tags = (version.snapshot.tags || []).slice();
   else if(field === 'fields') updated.fields = cloneFields(version.snapshot.fields);
   else updated[field] = version.snapshot[field] === undefined ? '' : version.snapshot[field];
+  // The secret alone is not enough: 8-digit or SHA-256 accounts would produce
+  // wrong codes with the default parameters.
+  if(field === 'totp'){
+    ['totpDigits','totpPeriod','totpAlgorithm'].forEach(k => {
+      if(version.snapshot[k] !== undefined) updated[k] = version.snapshot[k];
+      else delete updated[k];
+    });
+  }
   if(!changedFields(before, updated).length) return;   // already identical
 
   keepVersion(before, 'restored');
@@ -5687,7 +5755,7 @@ function openEntryDialog(entry){
   renderAttachmentList();
   updateTotpParamsHint();
   setNotesMaximized(false);
-  setDialogType(entry ? (entry.type || 'zugang') : 'zugang');
+  setDialogType(entry ? normalizeType(entry.type) : 'zugang');
   entryOverlay.classList.add('show');
   setTimeout(()=> document.getElementById('entryTitle').focus(), 50);
 }
@@ -5696,12 +5764,30 @@ function closeEntryDialog(){ setNotesMaximized(false); entryOverlay.classList.re
 document.getElementById('btnAddEntry').onclick = () => openEntryDialog(null);
 document.getElementById('btnCancelEntry').onclick = closeEntryDialog;
 
-document.getElementById('btnSaveEntry').onclick = () => {
+/* Takes the dialog into state.entries. `quiet` is the auto-lock path: no
+   questions, no prompts - the draft is kept rather than lost, and anything
+   that would need a decision (a missing title, dropping login fields) is
+   resolved in favour of keeping data. Returns true when something changed. */
+function saveEntryFromDialog(quiet = false){
   const id = document.getElementById('entryId').value;
-  const type = document.getElementById('entryType').value || 'zugang';
-  const title = document.getElementById('entryTitle').value.trim();
-  if(!title){ showToast(t('toast_title_required')); return; }
+  let type = document.getElementById('entryType').value || 'zugang';
+  let title = document.getElementById('entryTitle').value.trim();
+  const existing = id ? state.entries.find(e => e.id === id) : null;
+  if(!title){
+    if(!quiet){ showToast(t('toast_title_required')); return null; }
+    title = (existing && existing.title) || t('untitled');
+  }
   addTagFromInput();
+  // Turning a login into a note drops URL, username, password and the 2FA
+  // secret. The fields are merely hidden in the dialog, so this used to happen
+  // without anybody seeing it - now it is asked, and on auto-lock refused.
+  if(existing && normalizeType(existing.type) === 'zugang' && type !== 'zugang'
+     && (existing.totp || existing.password || existing.username || existing.url)){
+    if(quiet || !confirm(t('confirm_drop_login_fields'))){
+      if(!quiet) return null;
+      type = 'zugang';
+    }
+  }
   const isLogin = type === 'zugang';
   const totp = isLogin ? document.getElementById('entryTotp').value.replace(/\s/g,'') : '';
   const data = {
@@ -5722,24 +5808,31 @@ document.getElementById('btnSaveEntry').onclick = () => {
   };
   if(id){
     const idx = state.entries.findIndex(e => e.id === id);
-    if(idx > -1){
-      const before = state.entries[idx];
-      const after = {...before, ...data};
-      // Without a real change there is neither a version nor an
-      // "unsaved" - otherwise the history would be full of blank rows.
-      if(changedFields(before, after).length){
-        keepVersion(before, 'edited');
-        state.entries[idx] = after;
-        totpCodeCache.delete(id);
-        addHistory('hist_entry_edited', title);
-        state.dirty = true;
-      }
-    }
+    if(idx < 0) return false;
+    const before = state.entries[idx];
+    const after = {...before, ...data};
+    // Without a real change there is neither a version nor an
+    // "unsaved" - otherwise the history would be full of blank rows.
+    if(!changedFields(before, after).length) return false;
+    keepVersion(before, 'edited');
+    state.entries[idx] = after;
+    totpCodeCache.delete(id);
+    addHistory('hist_entry_edited', title);
   } else {
+    // An untouched "new entry" dialog is not worth an entry on auto-lock.
+    if(quiet && !document.getElementById('entryTitle').value.trim() && !data.url && !data.username
+       && !data.password && !data.totp && !data.notes && !data.fields.length && !data.attachments.length){
+      return false;
+    }
     state.entries.push({ id: uid(), num: takeNextEntryNum(), ...data });
     addHistory('hist_entry_created', title);
-    state.dirty = true;
   }
+  state.dirty = true;
+  return true;
+}
+
+document.getElementById('btnSaveEntry').onclick = () => {
+  if(saveEntryFromDialog(false) === null) return;
   closeEntryDialog();
   renderEntries();
   showToast(t('toast_entry_saved'));
@@ -5838,7 +5931,7 @@ function importCsv(text, defaultType, skipDuplicates){
   if(!head.includes('title')) return { error: t('import_err_no_title') };
 
   const existingTitles = new Set(state.entries.map(e => (e.title || '').trim().toLowerCase()));
-  const report = { imported: 0, duplicates: 0, withoutTitle: 0, invalidTotp: 0, rows: rows.length - 1 };
+  const report = { imported: 0, duplicates: 0, withoutTitle: 0, invalidTotp: 0, forcedLogin: 0, rows: rows.length - 1 };
   const created = [];
 
   rows.slice(1).forEach(columns => {
@@ -5852,9 +5945,16 @@ function importCsv(text, defaultType, skipDuplicates){
     if(skipDuplicates && existingTitles.has(key)){ report.duplicates++; return; }
     existingTitles.add(key);
 
-    const entryType = (w.type || '').toLowerCase() === 'freitext' || (w.type || '').toLowerCase() === 'note'
+    let entryType = (w.type || '').toLowerCase() === 'freitext' || (w.type || '').toLowerCase() === 'note'
       ? 'freitext'
       : ((w.type || '').toLowerCase() === 'zugang' || (w.type || '').toLowerCase() === 'login' ? 'zugang' : defaultType);
+    // A row with a password, username or 2FA secret is a login, whatever the
+    // type column or the default says - as a note those values would be
+    // dropped without a word.
+    if(entryType !== 'zugang' && (w.totp || w.password || w.username)){
+      entryType = 'zugang';
+      report.forcedLogin++;
+    }
     const isLogin = entryType === 'zugang';
 
     // Discard invalid 2FA secrets instead of quietly creating an entry that never
@@ -5936,6 +6036,7 @@ document.getElementById('csvFileInput').addEventListener('change', async (e) => 
     if(b.duplicates)      parts.push(t('import_skipped_dup', { n: b.duplicates }));
     if(b.withoutTitle)      parts.push(t('import_skipped_untitled', { n: b.withoutTitle }));
     if(b.invalidTotp) parts.push(t('import_bad_totp', { n: b.invalidTotp }));
+    if(b.forcedLogin) parts.push(t('import_type_forced', { n: b.forcedLogin }));
     if(b.imported > CSV_WARN_ROWS) parts.push(t('import_many', { n: CSV_WARN_ROWS }));
     display.textContent = parts.join(' ');
     display.className = 'status-msg ' + (b.imported ? 'info' : 'error');

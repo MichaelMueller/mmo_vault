@@ -26,7 +26,7 @@
     {% for provider in providers %}
     <a class="btn {% if provider.is_primary %}btn-primary{% endif %} btn-block"
        href="/auth/oidc/{{ provider.name }}">Anmelden mit {{ provider.name }}</a>
-    {% if (choose or denied) and provider.kind != "generic" %}
+    {% if choose or denied %}
     <a class="btn btn-block" href="/auth/oidc/{{ provider.name }}?other=1">Mit einem anderen Konto bei {{ provider.name }}</a>
     {% endif %}
     {% else %}

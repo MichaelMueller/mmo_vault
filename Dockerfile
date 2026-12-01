@@ -2,7 +2,7 @@
 
 # The MMO Vault server.
 #
-#   docker build -t mmo-vault-server:2.3.0 .
+#   docker build -t mmo-vault-server:2.3.1 .
 #   docker compose up -d --build
 #
 # The other way to run MMO Vault needs no image at all: download
@@ -34,8 +34,15 @@ FROM python:3.13-slim AS server
 
 LABEL org.opencontainers.image.title="MMO Vault Server" \
       org.opencontainers.image.description="Serverbetrieb mit OIDC-Anmeldung, Gruppen und Vault-Historie" \
-      org.opencontainers.image.version="2.3.0" \
+      org.opencontainers.image.version="2.3.1" \
       org.opencontainers.image.licenses="Apache-2.0"
+
+# Security updates for the Debian packages of the base image. The python:slim
+# tag is only rebuilt every so often; without this step a fixed package (perl,
+# openssl, ...) reaches the image only once upstream gets around to it.
+RUN apt-get update \
+ && apt-get -y upgrade \
+ && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /venv /venv
 

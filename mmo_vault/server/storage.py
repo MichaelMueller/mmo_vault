@@ -61,10 +61,14 @@ def validate(text: str, max_bytes: int) -> None:
         raise InvalidVault(f"file is larger than the limit of {max_bytes} bytes")
 
     lines = [line for line in text.strip().split("\n") if line.strip()]
+    if not lines:
+        raise InvalidVault("empty file")
     try:
         first = json.loads(lines[0])
     except json.JSONDecodeError as err:
         raise InvalidVault("first line is not JSON") from err
+    if not isinstance(first, dict):
+        raise InvalidVault("first line is not a JSON object")
 
     if first.get("type") == "header":
         if first.get("format") not in KNOWN_FORMATS:

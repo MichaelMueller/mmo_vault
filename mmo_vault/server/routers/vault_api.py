@@ -57,7 +57,7 @@ async def _read_body_limited(request: Request, max_bytes: int) -> bytes:
     the header is client-supplied and absent on chunked uploads.
     """
     too_large = HTTPException(
-        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+        status_code=413,  # constant renamed across Starlette versions
         detail=f"file is larger than the limit of {max_bytes} bytes",
     )
     declared = request.headers.get("content-length")
@@ -331,7 +331,10 @@ async def write_content(
             detail="If-Match is required",
         )
 
-    body = body_bytes.decode("utf-8")
+    try:
+        body = body_bytes.decode("utf-8")
+    except UnicodeDecodeError as err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="file is not UTF-8") from err
     try:
         storage.validate(body, config.vault.max_size_bytes)
     except storage.InvalidVault as err:
@@ -585,7 +588,7 @@ def restore_generation(
     _require_permission(db, user, vault_id, vaults.READWRITE)
 
     lock = vaults.active_lock(db, vault_id)
-    if lock is None or lock.token != request.headers.get(LOCK_HEADER):
+    if lock is None or not secrets.compare_digest(lock.token, request.headers.get(LOCK_HEADER) or ""):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="no valid lock - acquire one before restoring",

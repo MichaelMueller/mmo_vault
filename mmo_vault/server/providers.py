@@ -74,9 +74,19 @@ def verified_email(provider: Provider, claims: dict) -> str | None:
     if provider.kind == MICROSOFT:
         if (claims.get("tid") or "") != (provider.tenant or ""):
             return None
+        # B2B guests carry our tid too, but their address comes from their
+        # home tenant and nobody here verified it. Guests are marked by
+        # acct=1 or by an `idp` claim naming another issuer.
+        if str(claims.get("acct", "")) == "1":
+            return None
+        idp = claims.get("idp") or ""
+        if idp and (provider.tenant or "") not in idp:
+            return None
         address = claims.get("email") or claims.get("preferred_username") or ""
     else:
-        if not claims.get("email_verified"):
+        # Some providers send the string "false" - truthy in Python.
+        verified = claims.get("email_verified")
+        if not (verified is True or str(verified).lower() == "true"):
             return None
         address = claims.get("email") or ""
     address = address.strip().lower()

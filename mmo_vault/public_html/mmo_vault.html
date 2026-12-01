@@ -2679,6 +2679,14 @@ function cancelClipboardClear(){
   clipboardClearTimer = null;
 }
 
+/* On lock: a secret copied a moment ago must not outlive the vault in the
+   clipboard. Cancelling the timer alone would leave it there for good. */
+function clearClipboardNowIfPending(){
+  if(!clipboardClearTimer) return;
+  cancelClipboardClear();
+  try{ navigator.clipboard.writeText('').catch(() => {}); }catch(err){ /* no clipboard access */ }
+}
+
 function scheduleClipboardClear(){
   cancelClipboardClear();
   clipboardClearTimer = setTimeout(() => {
@@ -2865,6 +2873,14 @@ function showPasswordStep(){
   document.getElementById('unlockPassword').focus();
 }
 function showFileStep(){
+  // A server vault opened for editing holds the lock from the moment it was
+  // picked. Going back without unlocking must hand it back, or everyone else
+  // sees "in use" for as long as this tab stays open.
+  if(state.source && state.source.kind === 'server' && !state.key){
+    const adapter = serverAdapter();
+    if(adapter) adapter.releaseLock(state.source.id);
+    state.source = null;
+  }
   document.getElementById('passwordStep').style.display = 'none';
   document.getElementById('fileStep').style.display = 'block';
   refreshServerVaults();
@@ -3064,6 +3080,11 @@ async function refreshServerVaults(){
 async function openServerVault(vault){
   const adapter = serverAdapter();
   if(!adapter) return;
+  // Picking a second vault from the password prompt: the first one's lock
+  // goes back, a tab holds at most one.
+  if(state.source && state.source.kind === 'server' && !state.key && state.source.id !== vault.id){
+    adapter.releaseLock(state.source.id);
+  }
   const source = serverSource(vault, adapter);
   try{
     // The lock comes first, and before the branch: creating a vault in an empty
@@ -3434,7 +3455,7 @@ function lockApp(){
   state.source = null;
   state.dirty = false;
   totpCodeCache.clear();
-  cancelClipboardClear();
+  clearClipboardNowIfPending();
   // Remove revealed passwords and decrypted values from the DOM.
   document.getElementById('entryGrid').innerHTML = '';
   document.getElementById('historyList').innerHTML = '';
@@ -3468,6 +3489,9 @@ function lockApp(){
   refreshServerVaults();
 }
 
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible' && autoLockDeadline && Date.now() >= autoLockDeadline) autoLockNow();
+});
 // `input` as well: pasting a 2FA secret with the mouse or typing on a phone
 // keyboard does not always fire keydown here.
 ['keydown','click','touchstart','input'].forEach(evt=>{
@@ -3496,7 +3520,15 @@ function resetAutoLockTimer(){
    where the vault can be written without asking (a linked file, the server)
    it is saved before locking. A save that needs a decision (conflict) does not
    hold the lock open: after a short wait it locks regardless, and says so. */
+let autoLockRunning = false;
 async function autoLockNow(){
+  if(autoLockRunning) return;
+  autoLockRunning = true;
+  clearTimeout(autoLockTimer);
+  autoLockDeadline = null;
+  try{ await autoLockSteps(); } finally { autoLockRunning = false; }
+}
+async function autoLockSteps(){
   if(entryOverlay.classList.contains('show')){
     saveEntryFromDialog(true);
     closeEntryDialog();
@@ -3529,6 +3561,9 @@ function updateAutoLockDisplay(){
     return;
   }
   const remainingMs = autoLockDeadline - Date.now();
+  // setTimeout stalls during system sleep and is throttled in background tabs.
+  // The deadline is the truth: once it has passed, lock now.
+  if(remainingMs <= 0 && !autoLockRunning){ autoLockNow(); return; }
   const totalSec = Math.max(0, Math.ceil(remainingMs / 1000));
   const m = Math.floor(totalSec / 60);
   const s = totalSec % 60;
@@ -5657,6 +5692,16 @@ async function loadAllAttachmentsIntoMemory(){
     for(const att of (entry.attachments || [])){
       await ensureAttachmentLoaded(att);
     }
+  }
+  // Attachments only a kept version still points at (trashed entries, files
+  // removed from an entry). After unlocking they are just ids; without this
+  // their blocks were dropped on every password change and KDF upgrade.
+  for(const [id, att] of state.versionAttachments){
+    if(att && att.dataB64) continue;
+    if(!state.fileBlockLines.has(id)) continue;   // already gone before this session
+    const holder = { id };
+    await ensureAttachmentLoaded(holder);
+    state.versionAttachments.set(id, { dataB64: holder.dataB64 });
   }
 }
 

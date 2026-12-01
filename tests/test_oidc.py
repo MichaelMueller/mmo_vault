@@ -158,3 +158,17 @@ def test_group_scope_only_when_sync_is_on():
     assert "cloud-identity" in providers.scopes_for("google", True)
     # generic has no group source
     assert providers.scopes_for("generic", True) == providers.BASE_SCOPES
+
+
+def test_one_allowlist_entry_binds_one_account(session):
+    """A second identity presenting an already bound address gets nothing -
+    not an account of its own with the entry's role."""
+    first = admit(session, provider(session), claims_for(ADMIN_EMAIL, "sub-1"))
+    assert first is not None
+    second = admit(session, provider(session), claims_for(ADMIN_EMAIL, "sub-2"))
+    assert second is None
+    assert session.query(User).count() == 1
+    denied = session.query(AuditLog).filter(AuditLog.action == "login_denied").one()
+    assert "already bound" in denied.detail
+    # The bound account itself still gets in.
+    assert admit(session, provider(session), claims_for(ADMIN_EMAIL, "sub-1")) is not None

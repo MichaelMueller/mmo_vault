@@ -157,6 +157,20 @@ def admit(db: DbSession, provider: Provider, claims: dict) -> User | None:
         _audit(db, "login_denied", email or "?", f"{provider.name}: not allowlisted")
         return None
 
+    # One allowlist entry, one account. A second identity presenting the same
+    # address (a Microsoft guest whose `email` claim nobody verified, a
+    # re-created provider account) must not get an account of its own - with
+    # the entry's role, and with two accounts the admin list breaks.
+    taken = (
+        db.query(User)
+        .filter(User.provider_id == provider.id, User.email == email)
+        .first()
+    )
+    if taken is not None:
+        _audit(db, "login_denied", email,
+               f"{provider.name}: address already bound to another account")
+        return None
+
     # First sign-in of an allowlisted address: the account comes into being now
     # and is bound to the subject for good.
     user = User(

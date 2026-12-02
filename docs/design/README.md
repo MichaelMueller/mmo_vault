@@ -1,5 +1,12 @@
 # MMO Design
 
+> **Abgelöst.** Dieses Designsystem ist durch das mmo Corporate Design im Repo
+> `mmo_de` ersetzt (`docs/brand/STYLEGUIDE.md`, mit `tokens.css`, `glass.css`
+> und den Schriften Space Grotesk / IBM Plex Mono). Der MMO Vault – die
+> Einzeldatei-App und die Serverseiten – folgt inzwischen diesem Styleguide.
+> Die Dateien hier bleiben nur zum Nachschlagen; neue Oberflächen nicht mehr
+> darauf aufbauen.
+
 Ein Stylesheet für Werkzeugoberflächen — dunkel, Amber-Akzent, Space Grotesk
 über Inter. Herkunft: `michaelmuelleronline.de`, herausgelöst aus dem MMO
 Vault, damit das nächste Projekt nicht wieder bei Null anfängt.

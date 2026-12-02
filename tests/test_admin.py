@@ -258,7 +258,8 @@ def test_with_several_providers_the_remembered_one_wins(admin, anonymous):
 def test_the_pages_bring_their_own_stylesheet_and_fonts(anonymous):
     """Served, not inlined - that is what lets the policy below stay strict."""
     for path in ("/static/vault.css", "/static/api.js", "/static/admin.js",
-                 "/static/fonts/inter-latin-400.woff2"):
+                 "/static/fonts/space-grotesk-latin-400-normal.woff2",
+                 "/static/fonts/ibm-plex-mono-latin-400-normal.woff2"):
         assert anonymous.get(path).status_code == 200, path
 
 

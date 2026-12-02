@@ -1,58 +1,52 @@
-/* The service pages, in the style of michaelmuelleronline.de.
+/* The service pages, in the mmo corporate design ("glass").
 
-   Tokens, fonts and shapes are taken from that site's base.css and layout.css
-   so the two look like one family. Deliberately not taken along: its motion.css
-   - scroll animations are in the way in a tool - and its sections.css, where
-   `.card` means something else.
+   Specification: STYLEGUIDE.md in the mmo_de repo (docs/brand/), with its
+   tokens.css and glass.css - frosted, translucent panels over one page
+   backdrop with an amber, an indigo and a teal light; Space Grotesk for all
+   text, IBM Plex Mono for numbers and codes; amber for the one main action.
+   The colours are those of michaelmuelleronline.de.
 
    Served as a file rather than inlined, which lets the pages run under
    style-src 'self' instead of 'unsafe-inline'.
    ========================================================================= */
 
-/* ---- Fonts (self-hosted, no CDN) ---------------------------------------- */
+/* ---- Fonts (self-hosted, no CDN; SIL OFL 1.1, see fonts/LICENSES.txt) ---- */
 
-@font-face {
-  font-family: "Space Grotesk";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("fonts/space-grotesk-latin-500.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Space Grotesk";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("fonts/space-grotesk-latin-700.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Inter";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("fonts/inter-latin-400.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Inter";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("fonts/inter-latin-600.woff2") format("woff2");
-}
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("fonts/space-grotesk-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 500; font-display: swap;
+  src: url("fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 600; font-display: swap;
+  src: url("fonts/space-grotesk-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap;
+  src: url("fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); }
 
 /* ---- Tokens -------------------------------------------------------------- */
 
 :root {
+  /* Glass layer (mmo_de, docs/brand/glass.css). */
+  --glass-base: #0b0f14;
+  --glass-1: rgba(16, 22, 30, 0.48);        /* panels, bar */
+  --glass-2: rgba(255, 255, 255, 0.055);    /* inset: fields, rows, hover */
+  --glass-float: rgba(18, 25, 35, 0.80);    /* dialogs, messages */
+  --glass-edge: rgba(255, 255, 255, 0.10);
+  --glass-edge-strong: rgba(255, 255, 255, 0.20);
+  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --glass-shadow: 0 10px 40px rgba(0, 0, 0, 0.40);
+  --glass-blur: blur(22px) saturate(160%);
+  --glass-blob-1: rgba(245, 158, 11, 0.26); /* amber, top left */
+  --glass-blob-2: rgba(45, 212, 191, 0.12); /* teal, bottom right */
+  --glass-blob-3: rgba(99, 102, 241, 0.26); /* indigo, top right */
+
   --bg-0: #0b0f14;
   --bg-1: #10161e;
-  --surface: rgba(255, 255, 255, 0.045);
-  --surface-solid: #121923;
-  --surface-border: rgba(255, 255, 255, 0.09);
+  --surface: var(--glass-2);
+  --surface-solid: #121923;                 /* only where glass cannot go: option lists */
+  --surface-border: var(--glass-edge);
   /* For things that have to be found, not just seen: buttons. */
-  --surface-border-strong: rgba(255, 255, 255, 0.16);
+  --surface-border-strong: var(--glass-edge-strong);
 
   --text-hi: #e6edf3;
   --text-mid: #9aa7b4;
@@ -66,27 +60,36 @@
   --danger-soft: #f0a6ac;
   --danger-dim: rgba(229, 112, 122, 0.35);
   --danger-glow: rgba(229, 112, 122, 0.12);
-  --ok: #8fd3a4;
+  --ok: #2dd4bf;
 
   --font-display: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  --font-body: var(--font-display);
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
 
   --step--1: clamp(0.85rem, 0.82rem + 0.2vw, 0.95rem);
   --step-0: clamp(1rem, 0.95rem + 0.3vw, 1.125rem);
   --step-1: clamp(1.25rem, 1.1rem + 0.8vw, 1.6rem);
   --step-2: clamp(1.6rem, 1.3rem + 1.6vw, 2.4rem);
 
-  --radius: 16px;
+  --radius: 16px;           /* panels */
+  --radius-float: 18px;     /* dialogs */
   --radius-sm: 10px;
+  --radius-field: 10px 10px 2px 2px;
   --nav-height: 64px;
   --content-width: 68rem;
 
-  /* Anything a thumb has to hit. 44px is the size below which touching turns
-     into aiming. */
-  --touch: 44px;
+  /* Anything a thumb has to hit (the CI asks for 48px). */
+  --touch: 48px;
 
   color-scheme: dark;
+}
+
+/* Fallbacks as in glass.css: always readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass-1: rgba(16, 22, 30, 0.94); --glass-float: rgba(18, 25, 35, 0.97); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass-1: rgba(16, 22, 30, 0.96); --glass-float: rgba(18, 25, 35, 0.98); }
 }
 
 /* ---- Reset --------------------------------------------------------------- */
@@ -96,7 +99,8 @@
 html { -webkit-text-size-adjust: 100%; }
 
 body {
-  background-color: var(--bg-0);
+  background-color: var(--glass-base);
+  min-height: 100vh;
   color: var(--text-mid);
   font-family: var(--font-body);
   font-size: var(--step-0);
@@ -106,6 +110,20 @@ body {
   overflow-x: clip;
 }
 
+/* The one backdrop of the page: three lights, fixed behind everything. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(42rem 32rem at 12% 8%,   var(--glass-blob-1), transparent 70%),
+    radial-gradient(36rem 30rem at 92% 22%,  var(--glass-blob-3), transparent 70%),
+    radial-gradient(40rem 34rem at 70% 100%, var(--glass-blob-2), transparent 70%),
+    var(--glass-base);
+}
+
 a { color: var(--accent); text-decoration: none; }
 a:hover { color: var(--accent-soft); text-decoration: underline; text-underline-offset: 3px; }
 
@@ -113,9 +131,9 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 input, select, textarea { font: inherit; }
 strong, b { font-weight: 600; color: var(--text-hi); }
 
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; border-radius: 4px; }
 
-::selection { background: var(--accent-dim); color: var(--text-hi); }
+::selection { background: var(--accent); color: var(--bg-0); }
 
 /* ---- Typography ---------------------------------------------------------- */
 
@@ -126,17 +144,17 @@ h1, h2, h3 {
   text-wrap: balance;
 }
 
-h1 { font-size: var(--step-2); font-weight: 700; letter-spacing: -0.01em; }
+h1 { font-size: var(--step-2); font-weight: 600; letter-spacing: -0.02em; }
 h2 { font-size: var(--step-1); font-weight: 500; }
 h3 { font-size: var(--step-0); font-weight: 500; }
 
 /* The small accent line above a heading, as on the site. */
 .eyebrow {
   display: block;
-  font-family: var(--font-display);
-  font-size: var(--step--1);
-  font-weight: 500;
-  letter-spacing: 0.22em;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--accent);
   margin-bottom: 0.5rem;
@@ -158,7 +176,7 @@ h3 { font-size: var(--step-0); font-weight: 500; }
 code {
   font-family: var(--font-mono);
   font-size: 0.9em;
-  background: var(--bg-1);
+  background: var(--glass-2);
   padding: 0.15em 0.45em;
   border-radius: 6px;
   overflow-wrap: anywhere;
@@ -177,8 +195,24 @@ code {
   flex-wrap: wrap;
   min-height: var(--nav-height);
   padding: 0.75rem clamp(1rem, 4vw, 2.5rem);
-  background: var(--bg-1);
-  border-bottom: 1px solid var(--surface-border);
+  background: transparent;
+  isolation: isolate;
+  border-bottom: 1px solid var(--glass-edge);
+}
+
+/* Glass: the blur sits on ::before, never on the element itself - a
+   backdrop-filter would make the element the containing block of its
+   position:fixed children (the message on a phone is one). */
+.bar::before, .panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--glass-1);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }
 
 /* The section links in the bar. Hidden on a phone: there is no room next to
@@ -199,7 +233,7 @@ code {
 
 .bar-home {
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 600;
   font-size: var(--step-0);
   color: var(--text-hi);
   letter-spacing: -0.01em;
@@ -280,9 +314,12 @@ code {
 .panel {
   padding: clamp(1.1rem, 3vw, 1.75rem);
   margin-bottom: 1.5rem;
-  background: var(--surface-solid);
-  border: 1px solid var(--surface-border);
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  border: 1px solid var(--glass-edge);
   border-radius: var(--radius);
+  box-shadow: var(--glass-shine), var(--glass-shadow);
 }
 
 .panel > .note { margin-top: 1rem; }
@@ -316,20 +353,24 @@ code {
 }
 
 .btn:hover {
-  background: var(--accent-glow);
-  border-color: var(--accent-dim);
-  color: var(--accent-soft);
+  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--text-mid);
+  color: var(--text-hi);
   text-decoration: none;
 }
 
+/* The one main action of a view: amber gradient, dark text, soft glow. */
 .btn-primary {
-  background: var(--accent);
+  background: linear-gradient(180deg, var(--accent-soft), var(--accent));
   color: var(--bg-0);
-  border-color: transparent;
-  font-weight: 700;
-  box-shadow: 0 6px 18px -8px var(--accent-dim);
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 20px rgba(245, 158, 11, 0.30);
 }
-.btn-primary:hover { background: var(--accent-soft); color: var(--bg-0); border-color: transparent; }
+.btn-primary:hover {
+  background: linear-gradient(180deg, #fcd34d, var(--accent-soft));
+  color: var(--bg-0);
+  border-color: rgba(255, 255, 255, 0.25);
+}
 
 .btn-danger { color: var(--danger); border-color: var(--danger-dim); }
 .btn-danger:hover { background: var(--danger-glow); border-color: var(--danger); color: var(--danger-soft); }
@@ -365,7 +406,7 @@ code {
 /* Destructive ones are red at rest, not only once the pointer is on them. */
 .icon-btn.danger { color: var(--danger); }
 .icon-btn.danger:hover { color: var(--danger-soft); background: var(--danger-glow); border-color: var(--danger-dim); }
-.icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.icon-btn:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 1px; }
 
 .row-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; justify-content: flex-end; }
 
@@ -403,15 +444,20 @@ code {
      never zooms back out. */
   font-size: max(16px, var(--step--1));
   color: var(--text-hi);
-  background: var(--bg-0);
-  border: 1px solid var(--surface-border);
-  border-radius: var(--radius-sm);
+  background: var(--glass-2);
+  border: 0;
+  border-bottom: 1px solid var(--glass-edge-strong);
+  border-radius: var(--radius-field);
 }
 
-.field input:focus-visible, select:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-  border-color: transparent;
+.field input:hover { border-bottom-color: var(--text-mid); }
+
+/* The underline turns amber and 2px strong. The second pixel is an inset
+   shadow rather than a thicker border, so the text does not move. */
+.field input:focus, select:focus {
+  outline: none;
+  border-bottom-color: var(--accent-soft);
+  box-shadow: inset 0 -1px 0 var(--accent-soft);
 }
 
 /* Every select on these pages, wherever it stands - in a form, in a dialog,
@@ -426,19 +472,20 @@ select {
   padding: 0.5em 2.4em 0.5em 0.8em;
   font-size: max(16px, var(--step--1));
   color: var(--text-hi);
-  background-color: var(--bg-0);
+  background-color: var(--glass-2);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%239aa7b4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.85em center;
   background-size: 0.7em;
-  border: 1px solid var(--surface-border);
-  border-radius: var(--radius-sm);
+  border: 0;
+  border-bottom: 1px solid var(--glass-edge-strong);
+  border-radius: var(--radius-field);
   appearance: none;
   -webkit-appearance: none;
   cursor: pointer;
 }
 
-select:hover { border-color: var(--surface-border-strong); }
+select:hover { border-bottom-color: var(--text-mid); }
 
 /* The dropped-down list. color-scheme: dark on :root already keeps it dark;
    this lines it up with the panels and gives the group labels the look of a
@@ -481,10 +528,13 @@ option {
   padding: 0.8rem 1.1rem;
   margin-bottom: 1.5rem;
   font-size: var(--step--1);
-  background: var(--surface-solid);
-  border: 1px solid var(--surface-border);
+  background: var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
   border-left: 3px solid var(--accent);
   border-radius: var(--radius-sm);
+  box-shadow: var(--glass-shine);
 }
 
 .msg.show { display: block; }
@@ -501,7 +551,7 @@ option {
     bottom: 0.75rem;
     z-index: 20;
     margin: 0;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--glass-shine), var(--glass-shadow);
   }
 }
 
@@ -529,6 +579,7 @@ option {
 }
 
 .list tbody tr:first-child td { border-top: none; }
+.list tbody tr:hover td { background: var(--glass-2); }
 .list .right { text-align: right; white-space: nowrap; }
 .list .off { color: var(--text-dim); }
 .list .empty { color: var(--text-dim); font-style: italic; }
@@ -543,8 +594,8 @@ option {
     display: block;
     margin-bottom: 0.75rem;
     padding: 0.35rem 0.75rem 0.6rem;
-    background: var(--bg-1);
-    border: 1px solid var(--surface-border);
+    background: var(--glass-2);
+    border: 1px solid var(--glass-edge);
     border-radius: var(--radius-sm);
   }
 
@@ -589,14 +640,20 @@ dialog {
   margin: auto;
   padding: 0;
   color: var(--text-mid);
-  background: var(--surface-solid);
-  border: 1px solid var(--surface-border);
-  border-radius: var(--radius);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  background: var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge-strong);
+  border-radius: var(--radius-float);
+  box-shadow: var(--glass-shine), var(--glass-shadow);
 }
 
 dialog.wide { width: min(56rem, calc(100vw - 1.5rem)); }
-dialog::backdrop { background: rgba(6, 8, 12, 0.7); }
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
 
 .dialog-body { padding: clamp(1.1rem, 4vw, 1.6rem); }
 .dialog-body h2 { margin-bottom: 0.35rem; }
@@ -623,8 +680,8 @@ dialog::backdrop { background: rgba(6, 8, 12, 0.7); }
   align-items: center;
   gap: 0.5rem;
   padding: 0.35rem 0.35rem 0.35rem 0.75rem;
-  background: var(--bg-0);
-  border: 1px solid var(--surface-border);
+  background: var(--glass-2);
+  border: 1px solid var(--glass-edge);
   border-radius: var(--radius-sm);
 }
 
@@ -636,8 +693,8 @@ dialog::backdrop { background: rgba(6, 8, 12, 0.7); }
   min-height: 2.4rem;
   padding: 0.2em 2.1em 0.2em 0.6em;
   font-size: var(--step--1);
-  background-color: var(--surface-solid);
-  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.09);
+  border-radius: 8px 8px 2px 2px;
 }
 
 .entries-empty { color: var(--text-dim); font-style: italic; padding: 0.5rem 0; }
@@ -668,3 +725,9 @@ dialog::backdrop { background: rgba(6, 8, 12, 0.7); }
    two together are wider than the dialog and the separator ends up dangling. */
 .checks .kind { display: block; color: var(--text-dim); font-size: var(--step--1); }
 .checks label { padding-block: 0.35rem; }
+
+@media print {
+  body::before { display: none; }
+  body { background: #fff; color: #000; }
+  .bar::before, .panel::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: #fff; }
+}
